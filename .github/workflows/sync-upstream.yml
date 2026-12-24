@@ -1,0 +1,30 @@
+name: Sync fork with upstream
+
+on:
+  schedule:
+    - cron: '0 3 * * *'   # каждый день в 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Add upstream remote
+        run: |
+          git remote add upstream https://github.com/OJ102/IRLSurfer.git
+          git fetch upstream
+
+      - name: Fast-forward main to upstream/main
+        run: |
+          git checkout main
+          git merge --ff-only upstream/main
+          git push origin main
