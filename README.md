@@ -2,13 +2,15 @@
 
 **Webcam body-tracking game controller: MediaPipe pose estimation turns side-steps, jumps and ducks into keyboard input in real time.**
 
-[![CI](https://github.com/OJ102/IRLSurfer/actions/workflows/ci.yml/badge.svg)](https://github.com/OJ102/IRLSurfer/actions/workflows/ci.yml)
+[![CI](https://github.com/dmitry-figo/IRLSurfer/actions/workflows/ci.yml/badge.svg?branch=simple_mechanic)](https://github.com/dmitry-figo/IRLSurfer/actions/workflows/ci.yml)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/release/python-3120/)
 [![TypeScript](https://img.shields.io/badge/typescript-5.5-3178c6.svg)](https://www.typescriptlang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Core Coverage: 100%](https://img.shields.io/badge/coverage-100%25%20core-brightgreen.svg)](tests/)
 
-[**Live Web Demo (Zero-Install)**](https://oj102.github.io/IRLSurfer/) | [**Features**](#features) | [**How It Works**](#how-it-works) | [**Benchmarks**](#empirical-benchmarks) | [**Quickstart**](#quickstart--installation) | [**Contributing**](#contributing)
+[**Live Web Demo (Zero-Install)**](https://dmitry-figo.github.io/IRLSurfer/) | [**Features**](#features) | [**How It Works**](#how-it-works) | [**Benchmarks**](#empirical-benchmarks) | [**Quickstart**](#quickstart--installation) | [**О форке**](#о-форке) | [**Contributing**](#contributing) | [**Благодарности**](#благодарности)
+
+> **Это форк.** Ветка [`simple_mechanic`](https://github.com/dmitry-figo/IRLSurfer/tree/simple_mechanic) развивается [Дмитрием Фиго (@dmitry-figo)](https://github.com/dmitry-figo) на основе оригинального проекта [IRLSurfer](https://github.com/OJ102/IRLSurfer) — спасибо его автору, [Ому Джадхаву (@OJ102)](https://github.com/OJ102). Подробности — в разделах [О форке](#о-форке) и [Благодарности](#благодарности).
 
 ---
 
@@ -26,12 +28,34 @@ Most computer vision input projects suffer from spatial sensitivity (breaking wh
 
 ---
 
+## О форке
+
+Ветка [`simple_mechanic`](https://github.com/dmitry-figo/IRLSurfer/tree/simple_mechanic) репозитория [dmitry-figo/IRLSurfer](https://github.com/dmitry-figo/IRLSurfer) — форк оригинального проекта [IRLSurfer](https://github.com/OJ102/IRLSurfer). Форк бережно сохраняет архитектуру, общий конфиг жестов и паритет Python/TypeScript, а развивает проект в трёх направлениях:
+
+* **Локализация** — русскоязычный интерфейс, подсказки и документация с переключением языка Ru ⇄ En.
+* **Диверсификация механик распознавания** — проверка и развитие разных подходов к распознаванию движений пользователя вместо единственной связки «MediaPipe + конечный автомат».
+* **Развитие методов взаимодействия** — удобные способы подключать распознавание движений к приложениям-потребителям (браузерным и настольным играм, тренажёрам) и понятные сценарии для их пользователей.
+
+**Что уже сделано**
+
+* Локализация веб-рантайма на русский язык и переключатель языка Ru ⇄ En.
+* Донастройка юзабилити под детскую аудиторию: простые и наглядные подсказки, дружелюбный интерфейс, понятные шаги запуска.
+* Собственный CI/CD-контур форка: тесты, сборка и публикация веб-демо из ветки `simple_mechanic`.
+
+**В планах**
+
+* Добавление альтернативных анализаторов движений пользователя — с сохранением единого контракта событий, чтобы приложения-потребители могли выбирать подходящий анализатор без переписывания.
+
+**Демо форка:** [dmitry-figo.github.io/IRLSurfer](https://dmitry-figo.github.io/IRLSurfer/)
+
+---
+
 ## Features
 
 * **Full-body gesture control**: side-step left or right to switch lanes, jump to jump, duck to roll, and touch your wrists together (held for 0.3 s) to fire the hoverboard.
 * **Works with any webcam**: no depth camera, Kinect, or wearable needed. Pose detection uses Google MediaPipe Pose Landmarker (lite, full, or heavy models).
 * **Real Subway Surfers control**: the Python desktop controller sends Left / Right / Up / Down / Space key presses via `pynput`, so it drives Subway Surfers in a browser, emulator, or native app.
-* **Zero-install browser game**: a TypeScript + Vite web build runs MediaPipe in the browser (WebAssembly) with a built-in 3-lane arcade runner. [Play it here](https://oj102.github.io/IRLSurfer/).
+* **Zero-install browser game**: a TypeScript + Vite web build runs MediaPipe in the browser (WebAssembly) with a built-in 3-lane arcade runner. [Play it here](https://dmitry-figo.github.io/IRLSurfer/).
 * **Distance-invariant tracking**: movements are measured in shoulder widths, so thresholds hold whether you stand close to or far from the camera.
 * **Jitter-free, low false-trigger input**: One Euro adaptive filtering plus a Schmitt-trigger state machine with velocity gating and auto-recentering.
 * **Debug HUD overlay**: OpenCV window shows the skeleton, displacement vectors, detector state, and latency.
@@ -39,7 +63,7 @@ Most computer vision input projects suffer from spatial sensitivity (breaking wh
 
 ## Demo
 
-* **Live browser demo**: [oj102.github.io/IRLSurfer](https://oj102.github.io/IRLSurfer/) (allow camera access, or play with the keyboard).
+* **Live browser demo**: [dmitry-figo.github.io/IRLSurfer](https://dmitry-figo.github.io/IRLSurfer/) (allow camera access, or play with the keyboard).
 * **Desktop controller**: run `irlsurfer play`, open Subway Surfers in another window, and step back until your shoulders and hips are in frame. The HUD shows `STEP BACK - TOO CLOSE` / `STEP CLOSER - TOO FAR` / `DISTANCE OK` guidance.
 
 ## Tech Stack
@@ -60,7 +84,7 @@ Most computer vision input projects suffer from spatial sensitivity (breaking wh
 
 | Runtime | Environment | Input Mechanism | Primary Use Case |
 | :--- | :--- | :--- | :--- |
-| **Web Runtime** | Browser (WebGL / WASM) | Direct Canvas Keystroke Dispatch | [Zero-install live demo](https://oj102.github.io/IRLSurfer/) in any browser |
+| **Web Runtime** | Browser (WebGL / WASM) | Direct Canvas Keystroke Dispatch | [Zero-install live demo](https://dmitry-figo.github.io/IRLSurfer/) in any browser |
 | **Desktop Controller** | Native Python 3.12 CLI | OS Input Hooks (`pynput` / CoreGraphics) | Control Subway Surfers on web, emulator, or native desktop |
 
 ---
@@ -283,7 +307,7 @@ Prerequisites: Python 3.12+ and a working webcam.
 
 ```bash
 # 1. Clone repository
-git clone https://github.com/OJ102/IRLSurfer.git
+git clone -b simple_mechanic https://github.com/dmitry-figo/IRLSurfer.git
 cd IRLSurfer
 
 # 2. Create and activate virtual environment
@@ -331,7 +355,7 @@ On macOS, dispatching keystrokes to third-party applications (Subway Surfers run
 ### Option B: Zero-Install Web Demo
 
 Play directly in your browser with zero installation:
-👉 **[Launch IRLSurfer Web Runner](https://oj102.github.io/IRLSurfer/)**
+👉 **[Launch IRLSurfer Web Runner](https://dmitry-figo.github.io/IRLSurfer/)**
 
 To develop or run the web client locally:
 ```bash
@@ -420,12 +444,35 @@ See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ---
 
-## Author & Portfolio Contact
+## Автор форка и сопровождающий
 
-**Om Jadhav**
-* **GitHub**: [@OJ102](https://github.com/OJ102)
-* **Email**: [jadhavor@mail.uc.edu](mailto:jadhavor@mail.uc.edu)
-* **Focus**: Computer Vision, Machine Learning Infrastructure, Real-Time Edge Systems
+**Дмитрий Фиго (Dmitry Figo)**
+* **GitHub**: [@dmitry-figo](https://github.com/dmitry-figo)
+* **Email**: [dimochkafigo@gmail.com](mailto:dimochkafigo@gmail.com)
+* **Ветка форка**: [`simple_mechanic`](https://github.com/dmitry-figo/IRLSurfer/tree/simple_mechanic)
+* **Репозиторий**: [dmitry-figo/IRLSurfer](https://github.com/dmitry-figo/IRLSurfer)
+
+---
+
+## Благодарности
+
+Спасибо людям и командам, благодаря которым проект существует и работает.
+
+**Оригинальный проект**
+* **Ом Джадхав (Om Jadhav, [@OJ102](https://github.com/OJ102))** — автор и сопровождающий оригинального [IRLSurfer](https://github.com/OJ102/IRLSurfer) (ветка `main`): идея, архитектура, детектор жестов, бенчмарки и документация, на которых основан этот форк. Спасибо за открытый исходный код и щедрую лицензию MIT.
+
+**Компьютерное зрение и распознавание позы**
+* **Google MediaPipe** — [сайт](https://developers.google.com/mediapipe) · [GitHub](https://github.com/google-ai-edge/mediapipe). Pose Landmarker лежит в основе распознавания позы и в Python, и в браузере (`@mediapipe/tasks-vision`). Спасибо команде MediaPipe за доступную модель реального времени.
+* **OpenCV** — [сайт](https://opencv.org) · [GitHub](https://github.com/opencv/opencv). Захват видео с веб-камеры и HUD-оверлей в настольном контроллере. Спасибо команде OpenCV.
+* **One Euro Filter** — [Christophe Casiez, Nicolas Roussel, Daniel Vogel, CHI 2012](https://dl.acm.org/doi/10.1145/2207676.2208639) · [страница фильтра](https://gery.casiez.net/1euro/). Адаптивный фильтр, который гасит дрожание координат без задержки на резких движениях. Спасибо авторам за простую и честную математику.
+
+**Библиотеки и инструменты**
+* **NumPy** — [numpy.org](https://numpy.org). Численные вычисления в Python-рантайме. Спасибо команде NumPy.
+* **pynput** — [GitHub](https://github.com/moses-palmer/pynput). Отправка нажатий клавиш в настольном контроллере. Спасибо автору и контрибьюторам.
+* **TypeScript** — [typescriptlang.org](https://www.typescriptlang.org) · **Vite** — [vite.dev](https://vite.dev) · **Vitest** — [vitest.dev](https://vitest.dev). Веб-рантайм, сборка и тесты.
+* **pytest** — [pytest.org](https://pytest.org) · **mypy** — [mypy-lang.org](https://mypy-lang.org) · **Ruff** — [docs.astral.sh/ruff](https://docs.astral.sh/ruff/). Тестирование и качество Python-кода.
+
+И спасибо всем, кто делится идеями, сообщает об ошибках и помогает делать проект лучше.
 
 ---
 

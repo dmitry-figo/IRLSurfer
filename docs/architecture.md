@@ -1,5 +1,7 @@
 # IRLSurfer System Architecture & Technical Specification
 
+> **О форке.** Документ описывает архитектуру, общую для оригинального [IRLSurfer](https://github.com/OJ102/IRLSurfer) и форка [`dmitry-figo/IRLSurfer@simple_mechanic`](https://github.com/dmitry-figo/IRLSurfer/tree/simple_mechanic), который развивает [Дмитрий Фиго (@dmitry-figo)](https://github.com/dmitry-figo). Цели форка, текущие результаты и благодарности — в [README](../README.md#о-форке).
+
 ## Overview
 IRLSurfer is a dual-runtime, edge-computed computer vision controller that translates whole-body kinematics into real-time gaming inputs for Subway Surfers.
 
