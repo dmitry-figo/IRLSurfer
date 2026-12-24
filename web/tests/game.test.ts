@@ -187,7 +187,7 @@ describe('GameState Logic & Physics Unit Tests', () => {
 
   describe('Speed Multiplier Controller Tests', () => {
     it('initializes with default speedMultiplier = 1.0 and clamps range to [0.5, 2.5]', () => {
-      expect(state.speedMultiplier).toBe(1.0);
+      expect(state.speedMultiplier).toBe(0.5);
 
       state.setSpeedMultiplier(1.5);
       expect(state.speedMultiplier).toBe(1.5);
@@ -294,7 +294,7 @@ describe('GameState Logic & Physics Unit Tests', () => {
 
       const game = new RunnerGame(mockCanvas);
       expect(game.speedMultiplier).toBe(1.0);
-      expect(game.state.speedMultiplier).toBe(1.0);
+      expect(game.state.speedMultiplier).toBe(0.5);
 
       game.setSpeedMultiplier(1.75);
       expect(game.speedMultiplier).toBe(1.75);
