@@ -1,5 +1,7 @@
 # IRLSurfer: Play Subway Surfers With Your Body Using a Webcam
 
+🌐 **Languages:** **English** · [Русский](README.ru.md)
+
 **Webcam body-tracking game controller: MediaPipe pose estimation turns side-steps, jumps and ducks into keyboard input in real time.**
 
 [![CI](https://github.com/dmitry-figo/IRLSurfer/actions/workflows/ci.yml/badge.svg?branch=simple_mechanic)](https://github.com/dmitry-figo/IRLSurfer/actions/workflows/ci.yml)
@@ -8,9 +10,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Core Coverage: 100%](https://img.shields.io/badge/coverage-100%25%20core-brightgreen.svg)](tests/)
 
-[**Live Web Demo (Zero-Install)**](https://dmitry-figo.github.io/IRLSurfer/) | [**Features**](#features) | [**How It Works**](#how-it-works) | [**Benchmarks**](#empirical-benchmarks) | [**Quickstart**](#quickstart--installation) | [**О форке**](#о-форке) | [**Contributing**](#contributing) | [**Благодарности**](#благодарности)
+[**Live Web Demo (Zero-Install)**](https://dmitry-figo.github.io/IRLSurfer/) | [**Features**](#features) | [**How It Works**](#how-it-works) | [**Benchmarks**](#empirical-benchmarks) | [**Quickstart**](#quickstart--installation) | [**About This Fork**](#about-this-fork) | [**Contributing**](#contributing) | [**Acknowledgements**](#acknowledgements)
 
-> **Это форк.** Ветка [`simple_mechanic`](https://github.com/dmitry-figo/IRLSurfer/tree/simple_mechanic) развивается [Дмитрием Фиго (@dmitry-figo)](https://github.com/dmitry-figo) на основе оригинального проекта [IRLSurfer](https://github.com/OJ102/IRLSurfer) — спасибо его автору, [Ому Джадхаву (@OJ102)](https://github.com/OJ102). Подробности — в разделах [О форке](#о-форке) и [Благодарности](#благодарности).
+> **This is a fork.** The [`simple_mechanic`](https://github.com/dmitry-figo/IRLSurfer/tree/simple_mechanic) branch is maintained by [Dmitry Figo (@dmitry-figo)](https://github.com/dmitry-figo) on top of the original [IRLSurfer](https://github.com/OJ102/IRLSurfer) project — with thanks to its author, [Om Jadhav (@OJ102)](https://github.com/OJ102). See [About This Fork](#about-this-fork) and [Acknowledgements](#acknowledgements).
 
 ---
 
@@ -28,25 +30,25 @@ Most computer vision input projects suffer from spatial sensitivity (breaking wh
 
 ---
 
-## О форке
+## About This Fork
 
-Ветка [`simple_mechanic`](https://github.com/dmitry-figo/IRLSurfer/tree/simple_mechanic) репозитория [dmitry-figo/IRLSurfer](https://github.com/dmitry-figo/IRLSurfer) — форк оригинального проекта [IRLSurfer](https://github.com/OJ102/IRLSurfer). Форк бережно сохраняет архитектуру, общий конфиг жестов и паритет Python/TypeScript, а развивает проект в трёх направлениях:
+The [`simple_mechanic`](https://github.com/dmitry-figo/IRLSurfer/tree/simple_mechanic) branch of [dmitry-figo/IRLSurfer](https://github.com/dmitry-figo/IRLSurfer) is a fork of the original [IRLSurfer](https://github.com/OJ102/IRLSurfer) project. The fork keeps the architecture, the shared gesture config and the Python/TypeScript parity intact, and develops the project in three directions:
 
-* **Локализация** — русскоязычный интерфейс, подсказки и документация с переключением языка Ru ⇄ En.
-* **Диверсификация механик распознавания** — проверка и развитие разных подходов к распознаванию движений пользователя вместо единственной связки «MediaPipe + конечный автомат».
-* **Развитие методов взаимодействия** — удобные способы подключать распознавание движений к приложениям-потребителям (браузерным и настольным играм, тренажёрам) и понятные сценарии для их пользователей.
+* **Localization** — Russian-language interface, hints and documentation with a Ru ⇄ En language switch.
+* **Diversification of recognition mechanics** — exploring and developing multiple approaches to recognizing user motion instead of a single "MediaPipe + finite state machine" pairing.
+* **Interaction methods for consuming apps** — convenient ways to plug motion recognition into consumer applications (browser and desktop games, fitness trainers) and clear scenarios for their users.
 
-**Что уже сделано**
+**Current results**
 
-* Локализация веб-рантайма на русский язык и переключатель языка Ru ⇄ En.
-* Донастройка юзабилити под детскую аудиторию: простые и наглядные подсказки, дружелюбный интерфейс, понятные шаги запуска.
-* Собственный CI/CD-контур форка: тесты, сборка и публикация веб-демо из ветки `simple_mechanic`.
+* Russian localization of the web runtime with a Ru ⇄ En language switch.
+* Usability tuning for a children's audience: simple and clear hints, a friendly interface and straightforward launch steps.
+* A dedicated CI/CD pipeline for the fork: tests, build and GitHub Pages deployment from the `simple_mechanic` branch.
 
-**В планах**
+**Roadmap**
 
-* Добавление альтернативных анализаторов движений пользователя — с сохранением единого контракта событий, чтобы приложения-потребители могли выбирать подходящий анализатор без переписывания.
+* Adding alternative user motion analyzers while keeping a single event contract, so consuming applications can switch analyzers without rewriting their code.
 
-**Демо форка:** [dmitry-figo.github.io/IRLSurfer](https://dmitry-figo.github.io/IRLSurfer/)
+**Fork demo:** [dmitry-figo.github.io/IRLSurfer](https://dmitry-figo.github.io/IRLSurfer/)
 
 ---
 
@@ -444,35 +446,35 @@ See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ---
 
-## Автор форка и сопровождающий
+## Fork Maintainer
 
-**Дмитрий Фиго (Dmitry Figo)**
+**Dmitry Figo**
 * **GitHub**: [@dmitry-figo](https://github.com/dmitry-figo)
 * **Email**: [dimochkafigo@gmail.com](mailto:dimochkafigo@gmail.com)
-* **Ветка форка**: [`simple_mechanic`](https://github.com/dmitry-figo/IRLSurfer/tree/simple_mechanic)
-* **Репозиторий**: [dmitry-figo/IRLSurfer](https://github.com/dmitry-figo/IRLSurfer)
+* **Fork branch**: [`simple_mechanic`](https://github.com/dmitry-figo/IRLSurfer/tree/simple_mechanic)
+* **Repository**: [dmitry-figo/IRLSurfer](https://github.com/dmitry-figo/IRLSurfer)
 
 ---
 
-## Благодарности
+## Acknowledgements
 
-Спасибо людям и командам, благодаря которым проект существует и работает.
+Thank you to the people and teams who make this project exist and work.
 
-**Оригинальный проект**
-* **Ом Джадхав (Om Jadhav, [@OJ102](https://github.com/OJ102))** — автор и сопровождающий оригинального [IRLSurfer](https://github.com/OJ102/IRLSurfer) (ветка `main`): идея, архитектура, детектор жестов, бенчмарки и документация, на которых основан этот форк. Спасибо за открытый исходный код и щедрую лицензию MIT.
+**Original project**
+* **Om Jadhav ([@OJ102](https://github.com/OJ102))** — author and maintainer of the original [IRLSurfer](https://github.com/OJ102/IRLSurfer) (`main` branch): the idea, architecture, gesture detector, benchmarks and documentation this fork is built on. Thank you for open-sourcing it under the generous MIT license.
 
-**Компьютерное зрение и распознавание позы**
-* **Google MediaPipe** — [сайт](https://developers.google.com/mediapipe) · [GitHub](https://github.com/google-ai-edge/mediapipe). Pose Landmarker лежит в основе распознавания позы и в Python, и в браузере (`@mediapipe/tasks-vision`). Спасибо команде MediaPipe за доступную модель реального времени.
-* **OpenCV** — [сайт](https://opencv.org) · [GitHub](https://github.com/opencv/opencv). Захват видео с веб-камеры и HUD-оверлей в настольном контроллере. Спасибо команде OpenCV.
-* **One Euro Filter** — [Christophe Casiez, Nicolas Roussel, Daniel Vogel, CHI 2012](https://dl.acm.org/doi/10.1145/2207676.2208639) · [страница фильтра](https://gery.casiez.net/1euro/). Адаптивный фильтр, который гасит дрожание координат без задержки на резких движениях. Спасибо авторам за простую и честную математику.
+**Computer vision and pose recognition**
+* **Google MediaPipe** — [website](https://developers.google.com/mediapipe) · [GitHub](https://github.com/google-ai-edge/mediapipe). Pose Landmarker powers pose recognition in both the Python and browser runtimes (`@mediapipe/tasks-vision`). Thank you to the MediaPipe team for a real-time model that is accessible to everyone.
+* **OpenCV** — [website](https://opencv.org) · [GitHub](https://github.com/opencv/opencv). Webcam capture and the HUD overlay in the desktop controller. Thank you to the OpenCV team.
+* **One Euro Filter** — [Christophe Casiez, Nicolas Roussel, Daniel Vogel, CHI 2012](https://dl.acm.org/doi/10.1145/2207676.2208639) · [filter page](https://gery.casiez.net/1euro/). An adaptive filter that removes landmark jitter without adding lag on fast motion. Thank you to the authors for simple, honest math.
 
-**Библиотеки и инструменты**
-* **NumPy** — [numpy.org](https://numpy.org). Численные вычисления в Python-рантайме. Спасибо команде NumPy.
-* **pynput** — [GitHub](https://github.com/moses-palmer/pynput). Отправка нажатий клавиш в настольном контроллере. Спасибо автору и контрибьюторам.
-* **TypeScript** — [typescriptlang.org](https://www.typescriptlang.org) · **Vite** — [vite.dev](https://vite.dev) · **Vitest** — [vitest.dev](https://vitest.dev). Веб-рантайм, сборка и тесты.
-* **pytest** — [pytest.org](https://pytest.org) · **mypy** — [mypy-lang.org](https://mypy-lang.org) · **Ruff** — [docs.astral.sh/ruff](https://docs.astral.sh/ruff/). Тестирование и качество Python-кода.
+**Libraries and tools**
+* **NumPy** — [numpy.org](https://numpy.org). Numerical computing in the Python runtime. Thank you to the NumPy team.
+* **pynput** — [GitHub](https://github.com/moses-palmer/pynput). Keyboard event dispatch in the desktop controller. Thank you to the author and contributors.
+* **TypeScript** — [typescriptlang.org](https://www.typescriptlang.org) · **Vite** — [vite.dev](https://vite.dev) · **Vitest** — [vitest.dev](https://vitest.dev). Web runtime, build and tests.
+* **pytest** — [pytest.org](https://pytest.org) · **mypy** — [mypy-lang.org](https://mypy-lang.org) · **Ruff** — [docs.astral.sh/ruff](https://docs.astral.sh/ruff/). Python testing and code quality.
 
-И спасибо всем, кто делится идеями, сообщает об ошибках и помогает делать проект лучше.
+And thank you to everyone who shares ideas, reports issues and helps make the project better.
 
 ---
 
