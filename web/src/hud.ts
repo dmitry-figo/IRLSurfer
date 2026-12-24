@@ -12,6 +12,7 @@ import {
   GestureEvent,
 } from './detector';
 import { Landmark } from './landmarks';
+import { t } from './i18n';
 
 export class CameraHUD {
   readonly canvas: HTMLCanvasElement;
@@ -31,19 +32,19 @@ export class CameraHUD {
   showGestureBanner(event: GestureEvent): void {
     switch (event) {
       case GestureEvent.LANE_LEFT:
-        this.lastBannerText = '◀ CARVE LEFT';
+        this.lastBannerText = t('banner.left');
         break;
       case GestureEvent.LANE_RIGHT:
-        this.lastBannerText = 'CARVE RIGHT ▶';
+        this.lastBannerText = t('banner.right');
         break;
       case GestureEvent.JUMP:
-        this.lastBannerText = '▲ RIDE SWELL (JUMP) ▲';
+        this.lastBannerText = t('banner.jump');
         break;
       case GestureEvent.DUCK:
-        this.lastBannerText = '▼ SURF TUCK (DUCK) ▼';
+        this.lastBannerText = t('banner.duck');
         break;
       case GestureEvent.HOVERBOARD:
-        this.lastBannerText = '☀️ SUPER-SURF WAVE SHIELD ☀️';
+        this.lastBannerText = t('banner.shield');
         break;
     }
     this.bannerAlpha = 1.0;
@@ -317,7 +318,7 @@ export class CameraHUD {
     // Top status pill (Frosted Sea-glass styling)
     const state = detector.state;
     let badgeColor = '#34d399';
-    let text = 'SURFER ACTIVE';
+    let text = t('hud.statusActive');
 
     if (state === DetectorState.CALIBRATING) {
       if (
@@ -325,14 +326,14 @@ export class CameraHUD {
         detector.lastDistanceStatus === DistanceStatus.TOO_FAR
       ) {
         badgeColor = '#fbbf24';
-        text = 'CALIBRATION PAUSED: DISTANCE';
+        text = t('hud.statusCalibDistance');
       } else {
         badgeColor = '#fbbf24';
-        text = 'CALIBRATING READY STANCE...';
+        text = t('hud.statusCalib');
       }
     } else if (state === DetectorState.PAUSED) {
       badgeColor = '#f87171';
-      text = 'CONTROLLER PAUSED';
+      text = t('hud.statusPaused');
     }
 
     const pillX = 10;
@@ -367,7 +368,7 @@ export class CameraHUD {
 
     // Speed Multiplier pill badge
     const speed = detector.speedMultiplier ?? 1.0;
-    const speedBadgeText = `${speed.toFixed(1)}x CRUISE`;
+    const speedBadgeText = t('hud.cruise', { speed: speed.toFixed(1) });
     ctx.fillStyle = '#fbbf24';
     ctx.font = 'bold 11px "Outfit", monospace';
     const textMetrics = ctx.measureText(text);
@@ -376,9 +377,9 @@ export class CameraHUD {
 
     // Active lane indicator (right-aligned)
     if (state === DetectorState.ACTIVE) {
-      let laneText = 'LANE: CENTER';
-      if (detector.currentLane === -1) laneText = 'LANE: LEFT';
-      if (detector.currentLane === 1) laneText = 'LANE: RIGHT';
+      let laneText = t('hud.laneCenter');
+      if (detector.currentLane === -1) laneText = t('hud.laneLeft');
+      if (detector.currentLane === 1) laneText = t('hud.laneRight');
 
       ctx.fillStyle = '#f8fafc';
       ctx.textAlign = 'right';
@@ -389,16 +390,16 @@ export class CameraHUD {
     // Distance Status in center
     const distStatus = detector.lastDistanceStatus;
     let distColor = '#94a3b8';
-    let distText = 'STAND IN FRAME';
+    let distText = t('hud.distFrame');
     if (distStatus === DistanceStatus.OPTIMAL) {
       distColor = '#34d399';
-      distText = 'DISTANCE OPTIMAL';
+      distText = t('hud.distOptimal');
     } else if (distStatus === DistanceStatus.TOO_CLOSE) {
       distColor = '#f87171';
-      distText = 'STEP BACK';
+      distText = t('hud.distBack');
     } else if (distStatus === DistanceStatus.TOO_FAR) {
       distColor = '#fbbf24';
-      distText = 'STEP CLOSER';
+      distText = t('hud.distCloser');
     }
 
     ctx.fillStyle = distColor;
@@ -477,11 +478,11 @@ export class CameraHUD {
   ): void {
     const isTooClose = detector.lastDistanceStatus === DistanceStatus.TOO_CLOSE;
     const title = isTooClose
-      ? 'CALIBRATION PAUSED: TOO CLOSE'
-      : 'CALIBRATION PAUSED: TOO FAR';
+      ? t('hud.alertTooCloseTitle')
+      : t('hud.alertTooFarTitle');
     const instruction = isTooClose
-      ? 'STEP BACK - MOVE AWAY FROM CAMERA'
-      : 'STEP CLOSER - MOVE TOWARDS CAMERA';
+      ? t('hud.alertTooCloseInstruction')
+      : t('hud.alertTooFarInstruction');
     const alertColor = isTooClose ? '#f87171' : '#fbbf24';
 
     ctx.save();

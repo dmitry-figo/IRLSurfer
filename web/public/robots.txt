@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://oj102.github.io/IRLSurfer/sitemap.xml
+Sitemap: https://dmitry-figo.github.io/IRLSurfer/sitemap.xml

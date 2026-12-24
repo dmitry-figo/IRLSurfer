@@ -59,6 +59,6 @@
     <text x="239" y="6" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#a78bfa">OpenCV</text>
   </g>
   <!-- Footer -->
-  <text x="600" y="560" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" font-weight="700" fill="#64748b">github.com/OJ102/IRLSurfer</text>
+  <text x="600" y="560" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" font-weight="700" fill="#64748b">github.com/dmitry-figo/IRLSurfer</text>
   <text x="600" y="590" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="600" fill="#475569">Zero-install live demo · Dual Python + Web runtimes · 100% on-device inference</text>
 </svg>

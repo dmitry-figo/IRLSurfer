@@ -8,6 +8,12 @@ import { GestureDetector, DistanceStatus, GestureEvent } from './detector';
 import { GameRunner } from './game';
 import { CameraHUD } from './hud';
 import { PoseTracker } from './pose';
+import { getLang, toggleLang, t } from './i18n';
+import { applyTranslations } from './i18n-dom';
+
+// Apply the localized UI as early as possible: the module script is deferred,
+// so the DOM is already parsed and Russian (default) is painted first.
+applyTranslations(getLang());
 
 window.addEventListener('DOMContentLoaded', async () => {
   const gameCanvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
@@ -40,6 +46,7 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   const gameStage = document.getElementById('gameStage') as HTMLElement | null;
   const btnFullscreen = document.getElementById('btnFullscreen') as HTMLButtonElement | null;
+  const btnLang = document.getElementById('btnLang') as HTMLButtonElement | null;
 
   // Initialize Game Runner
   const game = new GameRunner(gameCanvas);
@@ -98,15 +105,11 @@ window.addEventListener('DOMContentLoaded', async () => {
   function updateFullscreenButton(): void {
     if (!btnFullscreen) return;
     const active = isFullscreenActive();
-    const title = active
-      ? 'Выйти из полного экрана — вернуть панели управления [F]'
-      : 'Полный экран — показать игру на весь экран [F]';
-    const label = active ? 'Обычный режим' : 'Полный экран';
-    btnFullscreen.title = title;
-    btnFullscreen.setAttribute('aria-label', active ? 'Выйти из полного экрана (Горячая клавиша: F)' : 'Полный экран (Горячая клавиша: F)');
+    btnFullscreen.title = active ? t('fs.titleExit') : t('fs.title');
+    btnFullscreen.setAttribute('aria-label', active ? t('fs.ariaExit') : t('fs.aria'));
     btnFullscreen.setAttribute('aria-pressed', active ? 'true' : 'false');
     const labelEl = btnFullscreen.querySelector('.fs-label');
-    if (labelEl) labelEl.textContent = label;
+    if (labelEl) labelEl.textContent = t('fs.label');
   }
 
   function applyFullscreenDomState(active: boolean): void {
@@ -173,14 +176,14 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (!btnPause) return;
     const isPaused = game.state.isPaused;
     if (isPaused) {
-      btnPause.innerHTML = '<span class="btn-dot paused"></span><span class="btn-icon">▶️</span><span class="btn-label">Resume</span><kbd class="kbd-badge">P</kbd>';
-      btnPause.title = 'Resume game [P]';
-      btnPause.setAttribute('aria-label', 'Resume game (Shortcut: P)');
+      btnPause.innerHTML = `<span class="btn-dot paused"></span><span class="btn-icon">▶️</span><span class="btn-label">${t('dock.resume')}</span><kbd class="kbd-badge">P</kbd>`;
+      btnPause.title = t('dock.resumeTitle');
+      btnPause.setAttribute('aria-label', t('dock.resumeAria'));
       btnPause.classList.add('paused');
     } else {
-      btnPause.innerHTML = '<span class="btn-dot"></span><span class="btn-icon">⏸️</span><span class="btn-label">Pause</span><kbd class="kbd-badge">P</kbd>';
-      btnPause.title = 'Pause game [P]';
-      btnPause.setAttribute('aria-label', 'Pause game (Shortcut: P)');
+      btnPause.innerHTML = `<span class="btn-dot"></span><span class="btn-icon">⏸️</span><span class="btn-label">${t('dock.pause')}</span><kbd class="kbd-badge">P</kbd>`;
+      btnPause.title = t('dock.pauseTitle');
+      btnPause.setAttribute('aria-label', t('dock.pauseAria'));
       btnPause.classList.remove('paused');
     }
   }
@@ -226,8 +229,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (btnMute) {
       const icon = game.isMuted ? '🔇' : '🔊';
       btnMute.innerHTML = `<span class="btn-icon">${icon}</span><kbd class="kbd-badge">M</kbd>`;
-      btnMute.title = game.isMuted ? 'Unmute audio [M]' : 'Mute audio [M]';
-      btnMute.setAttribute('aria-label', game.isMuted ? 'Unmute audio (Shortcut: M)' : 'Mute audio (Shortcut: M)');
+      btnMute.title = game.isMuted ? t('dock.muteOffTitle') : t('dock.muteOnTitle');
+      btnMute.setAttribute('aria-label', game.isMuted ? t('dock.muteOffAria') : t('dock.muteOnAria'));
     }
   }
 
@@ -288,7 +291,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (!visionDistanceBadge) return;
     if (btnModeKeyboard.classList.contains('active')) {
       visionDistanceBadge.className = 'vision-distance-badge status-standby';
-      visionDistanceBadge.innerHTML = '<span class="badge-icon">⌨️</span><span class="badge-text">Keyboard Mode</span>';
+      visionDistanceBadge.innerHTML = `<span class="badge-icon">⌨️</span><span class="badge-text">${t('badge.keyboard')}</span>`;
       return;
     }
 
@@ -296,20 +299,20 @@ window.addEventListener('DOMContentLoaded', async () => {
     switch (status) {
       case DistanceStatus.OPTIMAL:
         visionDistanceBadge.className = 'vision-distance-badge status-optimal';
-        visionDistanceBadge.innerHTML = '<span class="badge-icon">✓</span><span class="badge-text">Distance OK</span>';
+        visionDistanceBadge.innerHTML = `<span class="badge-icon">✓</span><span class="badge-text">${t('badge.distanceOk')}</span>`;
         break;
       case DistanceStatus.TOO_CLOSE:
         visionDistanceBadge.className = 'vision-distance-badge status-close';
-        visionDistanceBadge.innerHTML = '<span class="badge-icon">⚠️</span><span class="badge-text">Step Back</span>';
+        visionDistanceBadge.innerHTML = `<span class="badge-icon">⚠️</span><span class="badge-text">${t('badge.stepBack')}</span>`;
         break;
       case DistanceStatus.TOO_FAR:
         visionDistanceBadge.className = 'vision-distance-badge status-far';
-        visionDistanceBadge.innerHTML = '<span class="badge-icon">⚠️</span><span class="badge-text">Step Closer</span>';
+        visionDistanceBadge.innerHTML = `<span class="badge-icon">⚠️</span><span class="badge-text">${t('badge.stepCloser')}</span>`;
         break;
       case DistanceStatus.UNKNOWN:
       default:
         visionDistanceBadge.className = 'vision-distance-badge status-unknown';
-        visionDistanceBadge.innerHTML = '<span class="badge-icon">🔍</span><span class="badge-text">Searching Person</span>';
+        visionDistanceBadge.innerHTML = `<span class="badge-icon">🔍</span><span class="badge-text">${t('badge.searching')}</span>`;
         break;
     }
   }
@@ -395,17 +398,31 @@ window.addEventListener('DOMContentLoaded', async () => {
   updatePauseButton();
   updateDistanceBadge();
 
+  // Language switcher (RU default, EN on demand)
+  function refreshLanguage(): void {
+    applyTranslations(getLang());
+    updateFullscreenButton();
+    updatePauseButton();
+    updateMuteButton();
+    updateDistanceBadge();
+  }
+
+  btnLang?.addEventListener('click', () => {
+    toggleLang();
+    refreshLanguage();
+  });
+
   // Camera tracking loop
   async function startCameraTracking(): Promise<void> {
     try {
-      cameraPrompt.innerHTML = '<p>Initializing MediaPipe WebAssembly...</p>';
+      cameraPrompt.innerHTML = `<p>${t('cam.init')}</p>`;
       cameraPrompt.classList.remove('hidden');
 
       if (!poseTracker.isReady) {
         await poseTracker.init();
       }
 
-      cameraPrompt.innerHTML = '<p>Requesting camera access...</p>';
+      cameraPrompt.innerHTML = `<p>${t('cam.requesting')}</p>`;
       await poseTracker.startWebcam(video);
 
       isWebcamRunning = true;
@@ -416,26 +433,26 @@ window.addEventListener('DOMContentLoaded', async () => {
     } catch (err) {
       console.error('Failed to initialize webcam:', err);
       cameraPrompt.classList.remove('hidden');
-      const errorMsg = (err as Error).message || 'Camera permission was denied.';
+      const errorMsg = (err as Error).message || t('cam.errorDenied');
       cameraPrompt.innerHTML = `
         <div class="camera-error-container" style="padding: 10px; text-align: center; max-width: 90%;">
           <div style="font-size: 1.6rem; margin-bottom: 4px;">📷⚠️</div>
-          <p style="color: #f43f5e; font-weight: 700; margin-bottom: 6px; font-size: 0.95rem;">Camera Access Denied or Unavailable</p>
+          <p style="color: #f43f5e; font-weight: 700; margin-bottom: 6px; font-size: 0.95rem;">${t('cam.errorTitle')}</p>
           <p style="font-size: 0.78rem; color: #cbd5e1; margin-bottom: 10px; line-height: 1.4;">
             ${errorMsg}
           </p>
           <div style="text-align: left; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 6px; padding: 8px 12px; font-size: 0.74rem; color: #94a3b8; margin-bottom: 12px; line-height: 1.4;">
-            <p style="font-weight: 600; color: #38bdf8; margin-bottom: 4px;">How to enable camera access in your browser:</p>
+            <p style="font-weight: 600; color: #38bdf8; margin-bottom: 4px;">${t('cam.errorHelpTitle')}</p>
             <ol style="margin-left: 16px; margin-bottom: 0; padding-left: 0;">
-              <li>Click the <strong>camera / lock icon (🔒)</strong> in your browser's address bar.</li>
-              <li>Set <strong>Camera</strong> permissions to <strong>Allow</strong>.</li>
-              <li>Ensure no other application (Zoom, Teams, FaceTime) is currently locking your camera.</li>
-              <li>Click <strong>Retry Camera</strong> below.</li>
+              <li>${t('cam.errorStep1')}</li>
+              <li>${t('cam.errorStep2')}</li>
+              <li>${t('cam.errorStep3')}</li>
+              <li>${t('cam.errorStep4')}</li>
             </ol>
           </div>
           <div style="display: flex; gap: 8px; justify-content: center;">
-            <button id="btnRetryCam" class="btn btn-primary" style="padding: 6px 14px; font-size: 0.8rem;">Retry Camera</button>
-            <button id="btnFallbackKeyboard" class="btn" style="padding: 6px 14px; font-size: 0.8rem;">Play with Keyboard</button>
+            <button id="btnRetryCam" class="btn btn-primary" style="padding: 6px 14px; font-size: 0.8rem;">${t('cam.retry')}</button>
+            <button id="btnFallbackKeyboard" class="btn" style="padding: 6px 14px; font-size: 0.8rem;">${t('cam.playKeyboard')}</button>
           </div>
         </div>
       `;

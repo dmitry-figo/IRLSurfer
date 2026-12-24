@@ -7,6 +7,8 @@
  * sparkling golden starfish, and mellow beach chimes / ocean whooshes.
  */
 
+import { t } from './i18n';
+
 export type Lane = -1 | 0 | 1;
 
 export enum ObstacleType {
@@ -223,7 +225,7 @@ export class GameState {
     if (this.isGameOver || this.isPaused) return;
     this.isHoverboardActive = true;
     this.hoverboardRemainingSec = this.HOVERBOARD_DURATION;
-    this.spawnFloatingText('☀️ SUPER-SURF WAVE SHIELD! ☀️', 0, -50, '#fbbf24', 18);
+    this.spawnFloatingText(t('float.shield'), 0, -50, '#fbbf24', 18);
   }
 
   addCombo(amount: number = 1): void {
@@ -235,7 +237,7 @@ export class GameState {
     if (this.combo >= 2) {
       const colors = ['#38bdf8', '#fbbf24', '#f97316', '#34d399'];
       const color = colors[(this.combo - 2) % colors.length];
-      this.spawnFloatingText(`SWELL x${this.combo}!`, 0, -80, color, 20);
+      this.spawnFloatingText(t('float.combo', { combo: this.combo }), 0, -80, color, 20);
     }
   }
 
@@ -389,7 +391,7 @@ export class GameState {
               shieldAbsorbed = true;
               this.screenShake = 0.5;
               this.createShieldAbsorptionParticles();
-              this.spawnFloatingText('🌊 SWELL DEFLECT!', 0, -60, '#38bdf8', 18);
+              this.spawnFloatingText(t('float.deflect'), 0, -60, '#38bdf8', 18);
             } else {
               collision = true;
               this.isGameOver = true;
@@ -409,13 +411,13 @@ export class GameState {
         this.addCombo(1);
         if (obs.type === ObstacleType.LOW_HURDLE) {
           this.score += 30 * this.combo;
-          this.spawnFloatingText('CLEAN LEAP! +30', 0, -60, '#38bdf8', 16);
+          this.spawnFloatingText(t('float.cleanLeap'), 0, -60, '#38bdf8', 16);
         } else if (obs.type === ObstacleType.HIGH_BEAM) {
           this.score += 30 * this.combo;
-          this.spawnFloatingText('PERFECT TUCK! +30', 0, -60, '#fbbf24', 16);
+          this.spawnFloatingText(t('float.perfectTuck'), 0, -60, '#fbbf24', 16);
         } else if (obs.type === ObstacleType.TALL_BLOCK) {
           this.score += 40 * this.combo;
-          this.spawnFloatingText('SWEET CARVE! +40', 0, -60, '#f97316', 16);
+          this.spawnFloatingText(t('float.sweetCarve'), 0, -60, '#f97316', 16);
         }
       }
 
@@ -1585,7 +1587,7 @@ export class RunnerGame {
             ctx.fillStyle = '#fef08a';
             ctx.font = `bold ${Math.floor(10.5 * obs.z)}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
             ctx.textAlign = 'center';
-            ctx.fillText('SURF SHACK ▼ DUCK ▼', cx, signY + signH * 0.72);
+            ctx.fillText(t('obs.shackSign'), cx, signY + signH * 0.72);
           }
           break;
         }
@@ -1636,7 +1638,7 @@ export class RunnerGame {
             ctx.fillStyle = '#fef08a';
             ctx.font = `bold ${Math.floor(10.5 * obs.z)}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
             ctx.textAlign = 'center';
-            ctx.fillText('▲ LEAP ▲', cx, groundY - hurdleH - 9);
+            ctx.fillText(t('obs.leapSign'), cx, groundY - hurdleH - 9);
           }
           break;
         }
@@ -1694,7 +1696,7 @@ export class RunnerGame {
             ctx.fillStyle = '#0369a1';
             ctx.font = `bold ${Math.floor(11 * obs.z)}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
             ctx.textAlign = 'center';
-            ctx.fillText('CARVE ◀▶', cx, groundY - blockH - 8);
+            ctx.fillText(t('obs.carveSign'), cx, groundY - blockH - 8);
           }
           break;
         }
@@ -2310,7 +2312,7 @@ export class RunnerGame {
 
     // Dynamic Spacing Calculation with modern typography
     ctx.font = 'bold 18px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
-    const scoreText = `SCORE: ${Math.floor(this.state.score)}`;
+    const scoreText = t('hud.score', { score: Math.floor(this.state.score) });
     const scoreWidth = ctx.measureText ? ctx.measureText(scoreText).width : 100;
     const scoreX = hudX + 18;
 
@@ -2320,7 +2322,7 @@ export class RunnerGame {
     ctx.fillText(scoreText, scoreX, hudY + 31);
 
     // Starfish collectibles (dynamically placed past score)
-    const starfishText = `★ STARFISH: ${this.state.coins}`;
+    const starfishText = t('hud.starfish', { coins: this.state.coins });
     const starfishWidth = ctx.measureText ? ctx.measureText(starfishText).width : 120;
     const starfishX = scoreX + scoreWidth + 24;
 
@@ -2328,7 +2330,7 @@ export class RunnerGame {
     ctx.fillText(starfishText, starfishX, hudY + 31);
 
     // Speed multiplier pill badge (anchored on right)
-    const speedText = `${this.speedMultiplier.toFixed(1)}x CRUISE`;
+    const speedText = t('hud.cruise', { speed: this.speedMultiplier.toFixed(1) });
     const pillW = 98;
     const pillH = 26;
     const pillX = hudX + hudW - pillW - 14;
@@ -2350,7 +2352,7 @@ export class RunnerGame {
 
     // High score (anchored left of speed pill)
     ctx.font = 'bold 18px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
-    const bestText = `BEST: ${this.state.highScore}`;
+    const bestText = t('hud.best', { best: this.state.highScore });
     const bestWidth = ctx.measureText ? ctx.measureText(bestText).width : 85;
     const bestX = pillX - 18;
 
@@ -2380,7 +2382,7 @@ export class RunnerGame {
       ctx.fillStyle = '#fef08a';
       ctx.font = 'bold 12px "Outfit", "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`SWELL x${this.state.combo}!`, comboX + comboW / 2, hudY + 29);
+      ctx.fillText(t('hud.combo', { combo: this.state.combo }), comboX + comboW / 2, hudY + 29);
     }
 
     // Super-Surf Wave Shield status bar
@@ -2404,7 +2406,7 @@ export class RunnerGame {
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 11px "Outfit", "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('SUPER-SURF ACTIVE', barX + barW / 2, hudY + 29);
+      ctx.fillText(t('hud.superSurfActive'), barX + barW / 2, hudY + 29);
     }
 
     ctx.restore();
@@ -2444,11 +2446,11 @@ export class RunnerGame {
     if (isRecord) {
       ctx.fillStyle = '#fbbf24';
       ctx.font = 'bold 28px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText('🏆 NEW BEACH RECORD! 🏆', w / 2, cardY + 54);
+      ctx.fillText(t('gameOver.newRecord'), w / 2, cardY + 54);
     } else {
       ctx.fillStyle = '#f97316';
       ctx.font = 'bold 28px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText('SUNSET RUN SUMMARY', w / 2, cardY + 54);
+      ctx.fillText(t('gameOver.summary'), w / 2, cardY + 54);
     }
 
     // Divider
@@ -2462,17 +2464,21 @@ export class RunnerGame {
     // Run Summary Grid with refined coastal typography
     ctx.fillStyle = '#f8fafc';
     ctx.font = '600 16px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText(`FINAL SCORE: ${Math.floor(this.state.score)}`, w / 2, cardY + 115);
-    ctx.fillText(`STARFISH COLLECTED: ${this.state.coins}`, w / 2, cardY + 155);
-    ctx.fillText(`MAX SWELL STREAK: x${this.state.maxCombo}`, w / 2, cardY + 195);
-    ctx.fillText(`OBSTACLES CLEARED: ${this.state.obstaclesCleared}`, w / 2, cardY + 235);
-    ctx.fillText(`LEAPS / TUCKS: ${this.state.jumpsPerformed} / ${this.state.ducksPerformed}`, w / 2, cardY + 275);
+    ctx.fillText(t('gameOver.finalScore', { score: Math.floor(this.state.score) }), w / 2, cardY + 115);
+    ctx.fillText(t('gameOver.starfish', { coins: this.state.coins }), w / 2, cardY + 155);
+    ctx.fillText(t('gameOver.maxCombo', { combo: this.state.maxCombo }), w / 2, cardY + 195);
+    ctx.fillText(t('gameOver.obstacles', { count: this.state.obstaclesCleared }), w / 2, cardY + 235);
+    ctx.fillText(
+      t('gameOver.leapsTucks', { jumps: this.state.jumpsPerformed, ducks: this.state.ducksPerformed }),
+      w / 2,
+      cardY + 275,
+    );
 
     // Replay Prompt with smooth breathing pulse
     const pulse = Math.sin(performance.now() * 0.006) * 0.25 + 0.75;
     ctx.fillStyle = `rgba(56, 189, 248, ${pulse})`;
     ctx.font = 'bold 15px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('PRESS SPACE OR JUMP TO CATCH THE NEXT WAVE', w / 2, cardY + cardH - 36);
+    ctx.fillText(t('gameOver.replay'), w / 2, cardY + cardH - 36);
 
     ctx.restore();
   }

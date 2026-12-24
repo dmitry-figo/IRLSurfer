@@ -9,6 +9,7 @@ import {
   PoseLandmarkerResult,
 } from '@mediapipe/tasks-vision';
 import { Frame, Landmark } from './landmarks';
+import { t } from './i18n';
 
 export class PoseTracker {
   private landmarker: PoseLandmarker | null = null;
@@ -72,11 +73,11 @@ export class PoseTracker {
     } catch (err: unknown) {
       const error = err as Error;
       if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
-        throw new Error('Camera access was blocked or denied by your browser settings.');
+        throw new Error(t('cam.blockedByBrowser'));
       } else if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
-        throw new Error('No webcam or video capture device was detected on your machine.');
+        throw new Error(t('cam.noDevice'));
       } else if (error.name === 'NotReadableError' || error.name === 'TrackStartError') {
-        throw new Error('Your webcam is currently in use by another application.');
+        throw new Error(t('cam.inUse'));
       }
       throw error;
     }
