@@ -63,7 +63,7 @@ export class GameState {
   highScore: number = 0;
   coins: number = 0;
   speed: number = 0.55;
-  speedMultiplier: number = 1.0;
+  speedMultiplier: number = 0.5;
   isGameOver: boolean = false;
   isPaused: boolean = false;
   isNewHighScore: boolean = false;

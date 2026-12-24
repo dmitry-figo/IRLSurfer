@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IRL Surfer — Real-Time Webcam Body Controller Arcade Game | Play Free in Browser</title>
+    <meta name="description" content="Control a 3-lane arcade runner with your body using real-time webcam pose tracking. No install needed — runs 100% in your browser via WebAssembly. Built with MediaPipe, TypeScript, and Python. 1,200+ FPS core throughput, zero false triggers." />
+    <meta name="keywords" content="webcam game, body controller, pose estimation, MediaPipe, gesture recognition, arcade game, subway surfers, real-time, computer vision, TypeScript, Python, WebAssembly, motion control, browser game, HTML5 game" />
+    <meta name="author" content="Om Jadhav" />
+    <meta name="robots" content="index, follow" />
+    <meta name="application-name" content="IRL Surfer" />
+    <meta name="theme-color" content="#0c1524" />
+    <link rel="canonical" href="https://oj102.github.io/IRLSurfer/" />
+
+    <!-- Open Graph (Facebook, LinkedIn, Discord, Slack) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="IRL Surfer — Play an Arcade Game with Your Body" />
+    <meta property="og:description" content="Real-time webcam body controller for a 3-lane arcade runner. Jump, duck, and dodge using full-body gestures. Zero install, runs in your browser. 1,200+ FPS, zero false triggers." />
+    <meta property="og:url" content="https://oj102.github.io/IRLSurfer/" />
+    <meta property="og:image" content="https://oj102.github.io/IRLSurfer/og-image.svg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="IRL Surfer — Real-Time Webcam Body Controller with 1,200+ FPS throughput, F1=1.00 accuracy, and 0.00 false triggers per minute" />
+    <meta property="og:site_name" content="IRL Surfer" />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="IRL Surfer — Play an Arcade Game with Your Body" />
+    <meta name="twitter:description" content="Real-time webcam body controller for a 3-lane arcade runner. MediaPipe pose tracking, One Euro filtering, deterministic state machine. Zero install browser demo." />
+    <meta name="twitter:image" content="https://oj102.github.io/IRLSurfer/og-image.svg" />
+    <meta name="twitter:image:alt" content="IRL Surfer — Real-Time Webcam Body Controller arcade game" />
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "IRL Surfer",
+      "alternateName": "IRLSurfer",
+      "url": "https://oj102.github.io/IRLSurfer/",
+      "description": "Real-time webcam body controller for a 3-lane arcade runner game. Uses MediaPipe pose estimation and a deterministic state machine to translate full-body gestures into game inputs with zero latency and zero false triggers.",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Any (Web Browser)",
+      "browserRequirements": "Requires a modern browser with WebAssembly and webcam support",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "author": {
+        "@type": "Person",
+        "name": "Om Jadhav",
+        "url": "https://github.com/OJ102"
+      },
+      "sourceOrganization": {
+        "@type": "Organization",
+        "name": "GitHub",
+        "url": "https://github.com/OJ102/IRLSurfer"
+      },
+      "screenshot": "https://oj102.github.io/IRLSurfer/og-image.svg",
+      "featureList": [
+        "Real-time webcam body tracking",
+        "Zero-install browser gameplay",
+        "1,200+ FPS core throughput",
+        "100% on-device WebAssembly inference",
+        "Dual Python and TypeScript runtimes",
+        "MediaPipe Pose Landmarker",
+        "One Euro adaptive signal filter",
+        "Schmitt-trigger gesture state machine"
+      ]
+    }
+    </script>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <!-- Top Arcade Header Bar -->
+    <header class="arcade-header">
+      <div class="brand">
+        <div class="brand-badge-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 14c3-2 6-2 9 0s6 2 9 0" />
+            <path d="M4 18c3-2 6-2 9 0s6 2 9 0" />
+            <path d="M17 6l3 3-8 8-4-1 1-4 8-8z" />
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <h1 class="game-logo">IRL SURFER</h1>
+          <span class="game-edition">CALIFORNIA BEACH EDITION</span>
+        </div>
+      </div>
+
+      <div class="header-nav">
+        <a href="https://github.com/OJ102/IRLSurfer" target="_blank" rel="noreferrer" class="arcade-header-link" title="Open Source GitHub Repository">
+          <svg class="header-svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
+        <button id="btnHeaderHelp" class="arcade-header-btn" title="Open Controls &amp; Hotkeys Guide [?]">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="6" width="20" height="12" rx="4" />
+            <path d="M6 12h4m-2-2v4" />
+            <line x1="15" y1="11" x2="15.01" y2="11" stroke-width="3" />
+            <line x1="18" y1="13" x2="18.01" y2="13" stroke-width="3" />
+          </svg>
+          <span>Controls</span>
+          <kbd class="kbd-badge">?</kbd>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Arcade Cabinet Stage -->
+    <main class="arcade-stage">
+      <!-- Primary Game Cabinet -->
+      <section class="game-container arcade-cabinet">
+        <div class="screen-glare" aria-hidden="true"></div>
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+        <!-- Arcade Control Deck Toolbar -->
+        <nav id="commandDock" class="command-dock" aria-label="Game Command Dock">
+          <!-- Cluster 1: Core Action Controls -->
+          <div class="dock-cluster dock-cluster-actions" role="group" aria-label="Game Actions">
+            <button id="btnPause" class="btn btn-dock btn-dock-action" title="Toggle pause [P]" aria-label="Toggle pause (Shortcut: P)">
+              <span class="btn-dot"></span>
+              <span class="btn-icon">⏸️</span>
+              <span class="btn-label">Pause</span>
+              <kbd class="kbd-badge">P</kbd>
+            </button>
+            <button id="btnRestart" class="btn btn-dock btn-dock-action btn-restart" title="Quick restart game [R]" aria-label="Quick restart game (Shortcut: R)">
+              <span class="btn-icon">↺</span>
+              <span class="btn-label">Restart</span>
+              <kbd class="kbd-badge">R</kbd>
+            </button>
+            <button id="btnMute" class="btn btn-dock btn-dock-action btn-mute" title="Toggle audio mute [M]" aria-label="Toggle audio mute (Shortcut: M)">
+              <span id="muteIcon" class="btn-icon">🔊</span>
+              <kbd class="kbd-badge">M</kbd>
+            </button>
+          </div>
+
+          <!-- Cluster 2: Input Mode Switcher -->
+          <div class="dock-cluster dock-cluster-mode mode-toggle" role="group" aria-label="Input Mode Switcher">
+            <button id="btnModeKeyboard" class="active" title="Play with keyboard arrow keys [1]" aria-label="Switch to keyboard controls (Shortcut: 1)">
+              <span class="btn-icon">⌨️</span>
+              <span class="btn-label">Keys</span>
+              <kbd class="kbd-badge">1</kbd>
+            </button>
+            <button id="btnModeWebcam" title="Play with webcam motion controller [2]" aria-label="Switch to webcam controller (Shortcut: 2)">
+              <span class="btn-icon">📹</span>
+              <span class="btn-label">Webcam</span>
+              <kbd class="kbd-badge">2</kbd>
+            </button>
+          </div>
+
+          <!-- Cluster 3: Centralized Speed & Cruise Control -->
+          <div class="dock-cluster dock-cluster-speed speed-controller" role="group" aria-label="Cruise Speed Controller">
+            <button id="btnSpeedDown" class="btn btn-dock btn-stepper" title="Step speed down (-0.25x) [[]" aria-label="Decrease speed (Shortcut: [)">
+              <span class="btn-icon">−</span>
+              <kbd class="kbd-badge">[</kbd>
+            </button>
+            <span id="speedValue" class="speed-badge" title="Current Cruise Speed">1.0x</span>
+            <button id="btnSpeedUp" class="btn btn-dock btn-stepper" title="Step speed up (+0.25x) []]" aria-label="Increase speed (Shortcut: ])">
+              <span class="btn-icon">+</span>
+              <kbd class="kbd-badge">]</kbd>
+            </button>
+            <input
+              type="range"
+              id="speedSlider"
+              class="speed-slider"
+              min="0.5"
+              max="2.5"
+              step="0.05"
+              value="1.0"
+              aria-label="Speed Multiplier Slider"
+              title="Drag to adjust cruise speed (0.5x - 2.5x)"
+            />
+            <div class="speed-presets">
+              <button class="speed-preset-btn" data-speed="0.5" title="Warmup cruise (0.5x)">0.5x</button>
+              <button class="speed-preset-btn active" data-speed="1.0" title="Normal coast (1.0x)">1.0x</button>
+              <button class="speed-preset-btn" data-speed="1.5" title="Breeze cruise (1.5x)">1.5x</button>
+              <button class="speed-preset-btn" data-speed="2.0" title="Wild swell (2.0x)">2.0x</button>
+            </div>
+          </div>
+
+          <!-- Cluster 4: Web Vision Center -->
+          <div class="dock-cluster dock-cluster-vision" role="group" aria-label="Vision Guidance Center">
+            <div id="visionDistanceBadge" class="vision-distance-badge status-standby" title="Vision Distance Guidance Status">
+              <span class="badge-icon">⌨️</span>
+              <span class="badge-text">Keyboard Mode</span>
+            </div>
+            <button id="btnRecalibrate" class="btn btn-dock btn-recalibrate" title="Recalibrate standing baseline [C]" aria-label="Recalibrate standing baseline (Shortcut: C)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/>
+                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                <path d="M16 21h5v-5"/>
+              </svg>
+              <span class="btn-label">Recalibrate</span>
+              <kbd class="kbd-badge">C</kbd>
+            </button>
+          </div>
+
+          <!-- Cluster 5: Quick-Access Slide-out Controls Drawer -->
+          <div class="dock-cluster dock-cluster-drawer">
+            <button id="btnToggleDrawer" class="btn btn-dock btn-drawer-toggle" title="Toggle Controls &amp; Keys Guide [?]" aria-label="Toggle Controls &amp; Keys Guide (Shortcut: ?)" aria-expanded="false" aria-controls="controlsDrawer">
+              <span class="btn-icon">⚙️</span>
+              <span class="btn-label">Keys</span>
+              <kbd class="kbd-badge">?</kbd>
+            </button>
+          </div>
+        </nav>
+      </section>
+
+      <!-- Arcade Side Station: Motion Sensor & Quick Decal -->
+      <aside class="sidebar arcade-station">
+        <!-- Streamer Motion Sensor Monitor -->
+        <div class="camera-card streamer-pip">
+          <div class="camera-header">
+            <div class="camera-title-wrap">
+              <span class="camera-pulse-dot"></span>
+              <span class="tracker-title">MOTION SENSOR</span>
+            </div>
+            <span id="cameraFps">-- FPS</span>
+          </div>
+          <div class="camera-view-container">
+            <video id="webcamVideo" playsinline autoplay muted width="640" height="480"></video>
+            <canvas id="hudCanvas" width="640" height="480"></canvas>
+            <div id="cameraPrompt" class="camera-overlay-prompt">
+              <div class="prompt-badge">SURF WITH MOTION</div>
+              <p class="prompt-subtitle">Real-time full body webcam controller</p>
+              <button id="btnEnableCam" class="btn btn-arcade-action btn-enable-webcam">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M23 7l-7 5 7 5V7z" />
+                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                </svg>
+                <span>ENABLE WEBCAM</span>
+              </button>
+              <span class="prompt-subtext">Runs 100% locally in your browser</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Arcade Decal: Quick Action Card -->
+        <div class="guide-card sidebar-guide-card arcade-decal">
+          <div class="guide-card-header">
+            <h3>
+              <span class="decal-icon">🎮</span>
+              <span>HOW TO PLAY</span>
+            </h3>
+            <button id="btnOpenDrawerSidebar" class="btn-sidebar-drawer" title="Open Full Guide [?]">All Keys [?]</button>
+          </div>
+          <div class="decal-grid">
+            <div class="decal-item">
+              <div class="decal-glyph-badge">↔</div>
+              <div class="decal-info">
+                <div class="action">Step Left / Right</div>
+                <div class="desc">Carve lanes (or &larr; / &rarr;)</div>
+              </div>
+            </div>
+            <div class="decal-item">
+              <div class="decal-glyph-badge">▲</div>
+              <div class="decal-info">
+                <div class="action">Vertical Jump</div>
+                <div class="desc">Leap over driftwood (or Space)</div>
+              </div>
+            </div>
+            <div class="decal-item">
+              <div class="decal-glyph-badge">▼</div>
+              <div class="decal-info">
+                <div class="action">Surf Tuck / Duck</div>
+                <div class="desc">Duck under awnings (or &darr;)</div>
+              </div>
+            </div>
+            <div class="decal-item">
+              <div class="decal-glyph-badge">★</div>
+              <div class="decal-info">
+                <div class="action">Wrists Together</div>
+                <div class="desc">Hold 0.3s for Shield (or [H])</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Slide-out Controls & Hotkeys Drawer Backdrop & Overlay -->
+    <div id="drawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
+    <aside id="controlsDrawer" class="controls-drawer" aria-label="Controls and Stance Guide" aria-hidden="true">
+      <div class="drawer-header">
+        <div class="drawer-title-group">
+          <span class="drawer-icon">🕹️</span>
+          <h2>Controls &amp; Hotkeys Hub</h2>
+        </div>
+        <button id="drawerClose" class="btn-drawer-close" aria-label="Close Controls Drawer" title="Close Drawer [Esc]">✕</button>
+      </div>
+
+      <div class="drawer-body">
+        <section class="drawer-section">
+          <h3>
+            <span class="section-icon">🏄</span>
+            <span>Motion Gestures (Webcam Mode)</span>
+          </h3>
+          <div class="drawer-gesture-grid">
+            <div class="drawer-gesture-item">
+              <div class="gesture-icon-chip">↔</div>
+              <div>
+                <span class="gesture-title">Step Left / Right</span>
+                <span class="gesture-desc">Lean or step across your webcam center to carve left and right lanes.</span>
+              </div>
+            </div>
+            <div class="drawer-gesture-item">
+              <div class="gesture-icon-chip">▲</div>
+              <div>
+                <span class="gesture-title">Vertical Jump</span>
+                <span class="gesture-desc">Quick upward vertical hop to leap over low hurdles and driftwood logs.</span>
+              </div>
+            </div>
+            <div class="drawer-gesture-item">
+              <div class="gesture-icon-chip">▼</div>
+              <div>
+                <span class="gesture-title">Surf Tuck / Duck</span>
+                <span class="gesture-desc">Crouch low in a surf tuck to slide under elevated awnings and signs.</span>
+              </div>
+            </div>
+            <div class="drawer-gesture-item">
+              <div class="gesture-icon-chip">★</div>
+              <div>
+                <span class="gesture-title">Wrists Together</span>
+                <span class="gesture-desc">Bring both wrists together and hold 0.3s to activate your Wave Shield.</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>
+            <span class="section-icon">⌨️</span>
+            <span>Master Keyboard Hotkeys</span>
+          </h3>
+          <div class="hotkeys-list">
+            <div class="hotkey-row">
+              <div class="hotkey-keys"><kbd class="kbd-badge">P</kbd></div>
+              <div class="hotkey-action">Pause or resume gameplay session</div>
+            </div>
+            <div class="hotkey-row">
+              <div class="hotkey-keys"><kbd class="kbd-badge">R</kbd></div>
+              <div class="hotkey-action">Instant session restart</div>
+            </div>
+            <div class="hotkey-row">
+              <div class="hotkey-keys"><kbd class="kbd-badge">M</kbd></div>
+              <div class="hotkey-action">Toggle audio sound effects mute/unmute</div>
+            </div>
+            <div class="hotkey-row">
+              <div class="hotkey-keys"><kbd class="kbd-badge">1</kbd> &bull; <kbd class="kbd-badge">2</kbd></div>
+              <div class="hotkey-action">Switch input mode: [1] Keyboard &bull; [2] Webcam</div>
+            </div>
+            <div class="hotkey-row">
+              <div class="hotkey-keys"><kbd class="kbd-badge">[</kbd> &bull; <kbd class="kbd-badge">]</kbd></div>
+              <div class="hotkey-action">Cruise speed: [-] 0.25x / [+] 0.25x</div>
+            </div>
+            <div class="hotkey-row">
+              <div class="hotkey-keys"><kbd class="kbd-badge">C</kbd></div>
+              <div class="hotkey-action">Recalibrate standing pose baseline</div>
+            </div>
+            <div class="hotkey-row">
+              <div class="hotkey-keys"><kbd class="kbd-badge">?</kbd> / <kbd class="kbd-badge">/</kbd></div>
+              <div class="hotkey-action">Toggle this Controls &amp; Hotkeys Drawer</div>
+            </div>
+            <div class="hotkey-row">
+              <div class="hotkey-keys"><kbd class="kbd-badge">Esc</kbd></div>
+              <div class="hotkey-action">Dismiss &amp; close this drawer</div>
+            </div>
+            <div class="hotkey-row">
+              <div class="hotkey-keys"><kbd class="kbd-badge">&larr;</kbd> <kbd class="kbd-badge">&rarr;</kbd> / <kbd class="kbd-badge">A</kbd> <kbd class="kbd-badge">D</kbd></div>
+              <div class="hotkey-action">Steer and carve left / right lanes</div>
+            </div>
+            <div class="hotkey-row">
+              <div class="hotkey-keys"><kbd class="kbd-badge">&uarr;</kbd> / <kbd class="kbd-badge">W</kbd> / <kbd class="kbd-badge">Space</kbd></div>
+              <div class="hotkey-action">Jump over obstacles (or restart on crash)</div>
+            </div>
+            <div class="hotkey-row">
+              <div class="hotkey-keys"><kbd class="kbd-badge">&darr;</kbd> / <kbd class="kbd-badge">S</kbd></div>
+              <div class="hotkey-action">Duck under elevated obstacles</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>
+            <span class="section-icon">📐</span>
+            <span>Stance &amp; Calibration Tips</span>
+          </h3>
+          <ul class="stance-tips-list">
+            <li><strong>Optimal Distance:</strong> Stand 1.5 - 2.5m (5 - 8 ft) from your webcam so your torso is framed. Watch the <span class="text-emerald">Distance OK</span> beacon on the control dock.</li>
+            <li><strong>Good Lighting:</strong> Ensure front lighting on your upper body. Avoid strong backlight behind you.</li>
+            <li><strong>Standing Calibration:</strong> Press <kbd class="kbd-badge">C</kbd> while standing upright and centered to calibrate your baseline in 2 seconds.</li>
+          </ul>
+        </section>
+      </div>
+    </aside>
+
+    <footer class="arcade-footer">
+      <div class="footer-content">
+        <span class="footer-title">IRL SURFER &bull; California Beach Arcade</span>
+        <span class="footer-divider">&bull;</span>
+        <a href="https://github.com/OJ102/IRLSurfer" target="_blank" rel="noreferrer" class="footer-github-link">GitHub Source</a>
+      </div>
+    </footer>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

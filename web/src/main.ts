@@ -38,6 +38,9 @@ window.addEventListener('DOMContentLoaded', async () => {
   const btnHeaderHelp = document.getElementById('btnHeaderHelp') as HTMLButtonElement | null;
   const drawerClose = document.getElementById('drawerClose') as HTMLButtonElement | null;
 
+  const gameStage = document.getElementById('gameStage') as HTMLElement | null;
+  const btnFullscreen = document.getElementById('btnFullscreen') as HTMLButtonElement | null;
+
   // Initialize Game Runner
   const game = new GameRunner(gameCanvas);
   game.start();
@@ -80,6 +83,90 @@ window.addEventListener('DOMContentLoaded', async () => {
   btnHeaderHelp?.addEventListener('click', openDrawer);
   drawerClose?.addEventListener('click', closeDrawer);
   drawerBackdrop?.addEventListener('click', closeDrawer);
+
+  // ==========================================================================
+  // Fullscreen Mode: maximize the game canvas, hide all control & diagnostic panels.
+  // Uses the browser Fullscreen API when available, with a CSS-only fallback
+  // (body class) for unsupported / blocked environments.
+  // ==========================================================================
+  const FULLSCREEN_CLASS = 'game-fullscreen-active';
+
+  function isFullscreenActive(): boolean {
+    return document.fullscreenElement != null || document.body.classList.contains(FULLSCREEN_CLASS);
+  }
+
+  function updateFullscreenButton(): void {
+    if (!btnFullscreen) return;
+    const active = isFullscreenActive();
+    const title = active
+      ? 'Выйти из полного экрана — вернуть панели управления [F]'
+      : 'Полный экран — показать игру на весь экран [F]';
+    const label = active ? 'Обычный режим' : 'Полный экран';
+    btnFullscreen.title = title;
+    btnFullscreen.setAttribute('aria-label', active ? 'Выйти из полного экрана (Горячая клавиша: F)' : 'Полный экран (Горячая клавиша: F)');
+    btnFullscreen.setAttribute('aria-pressed', active ? 'true' : 'false');
+    const labelEl = btnFullscreen.querySelector('.fs-label');
+    if (labelEl) labelEl.textContent = label;
+  }
+
+  function applyFullscreenDomState(active: boolean): void {
+    document.body.classList.toggle(FULLSCREEN_CLASS, active);
+    if (active) {
+      // Diagnostic/control overlays must not linger above the maximized canvas
+      closeDrawer();
+    }
+    // Let the browser settle the new layout, then resync canvas backing store
+    requestAnimationFrame(() => game.resize());
+    updateFullscreenButton();
+  }
+
+  async function enterFullscreen(): Promise<void> {
+    if (isFullscreenActive()) return;
+    if (gameStage && typeof gameStage.requestFullscreen === 'function') {
+      try {
+        await gameStage.requestFullscreen({ navigationUI: 'hide' } as FullscreenOptions);
+        // fullscreenchange event applies the DOM state; nothing else to do here
+        return;
+      } catch {
+        // Fullscreen API denied or unavailable — fall back to CSS maximized mode
+      }
+    }
+    applyFullscreenDomState(true);
+  }
+
+  async function exitFullscreen(): Promise<void> {
+    if (!isFullscreenActive()) return;
+    if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+      try {
+        await document.exitFullscreen();
+        return;
+      } catch {
+        // ignore — still clear the CSS fallback state below
+      }
+    }
+    applyFullscreenDomState(false);
+  }
+
+  function toggleFullscreen(): void {
+    if (isFullscreenActive()) {
+      void exitFullscreen();
+    } else {
+      void enterFullscreen();
+    }
+  }
+
+  document.addEventListener('fullscreenchange', () => {
+    applyFullscreenDomState(document.fullscreenElement != null);
+  });
+
+  window.addEventListener('resize', () => {
+    // Keep canvas crisp after OS-level fullscreen transitions / window changes
+    game.resize();
+  });
+
+  btnFullscreen?.addEventListener('click', toggleFullscreen);
+  updateFullscreenButton();
+
 
   // Pause / Resume toggle button and status
   function updatePauseButton(): void {
@@ -165,7 +252,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
 
     speedPresetBtns.forEach((btn) => {
-      const btnSpeed = parseFloat(btn.dataset.speed || '1.0');
+      const btnSpeed = parseFloat(btn.dataset.speed || '0.5');
       if (Math.abs(btnSpeed - clamped) < 0.04) {
         btn.classList.add('active');
       } else {
@@ -191,7 +278,7 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   speedPresetBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      const val = parseFloat(btn.dataset.speed || '1.0');
+      const val = parseFloat(btn.dataset.speed || '0.5');
       applySpeed(val, true);
     });
   });
@@ -261,7 +348,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     detector.recalibrate();
   });
 
-  // Global UX Hotkeys: P (pause), R (restart), M (mute), C (recalibrate), 1 (keyboard), 2 (webcam), ? (drawer), Esc (close drawer), [/] (speed)
+  // Global UX Hotkeys: P (pause), R (restart), M (mute), C (recalibrate), F (fullscreen), 1 (keyboard), 2 (webcam), ? (drawer), Esc (close drawer), [/] (speed)
   window.addEventListener('keydown', (e) => {
     if (
       (e.target instanceof HTMLInputElement && e.target !== speedSlider) ||
@@ -279,6 +366,8 @@ window.addEventListener('DOMContentLoaded', async () => {
       updateMuteButton();
     } else if (e.key === 'c' || e.key === 'C') {
       detector.recalibrate();
+    } else if (e.key === 'f' || e.key === 'F') {
+      toggleFullscreen();
     } else if (e.key === '1') {
       setMode('keyboard');
     } else if (e.key === '2') {
@@ -288,6 +377,11 @@ window.addEventListener('DOMContentLoaded', async () => {
       toggleDrawer();
     } else if (e.key === 'Escape') {
       closeDrawer();
+      // If fullscreen was activated via the CSS fallback (no Fullscreen API element),
+      // Esc also exits the maximized mode. Native fullscreen is dismissed by the browser.
+      if (document.fullscreenElement == null && document.body.classList.contains(FULLSCREEN_CLASS)) {
+        applyFullscreenDomState(false);
+      }
     } else if (e.key === '[') {
       e.preventDefault();
       applySpeed(game.speedMultiplier - 0.25, true);

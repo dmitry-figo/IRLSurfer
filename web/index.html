@@ -124,9 +124,36 @@
     <!-- Main Arcade Cabinet Stage -->
     <main class="arcade-stage">
       <!-- Primary Game Cabinet -->
-      <section class="game-container arcade-cabinet">
+      <section class="game-container arcade-cabinet" id="gameStage">
         <div class="screen-glare" aria-hidden="true"></div>
         <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+        <!-- Fullscreen Mode Toggle: transparent overlay button pinned to the canvas top-right corner -->
+        <button
+          id="btnFullscreen"
+          class="btn-fullscreen-overlay"
+          title="Полный экран — показать игру на весь экран [F]"
+          aria-label="Полный экран (Горячая клавиша: F)"
+          aria-pressed="false"
+        >
+          <span class="fs-icon fs-icon-expand" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+              <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+              <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+              <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+            </svg>
+          </span>
+          <span class="fs-icon fs-icon-collapse" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 3v3a2 2 0 0 1-2 2H3" />
+              <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+              <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+              <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+            </svg>
+          </span>
+          <span class="fs-label">Полный экран</span>
+        </button>
 
         <!-- Arcade Control Deck Toolbar -->
         <nav id="commandDock" class="command-dock" aria-label="Game Command Dock">
@@ -169,7 +196,7 @@
               <span class="btn-icon">−</span>
               <kbd class="kbd-badge">[</kbd>
             </button>
-            <span id="speedValue" class="speed-badge" title="Current Cruise Speed">1.0x</span>
+            <span id="speedValue" class="speed-badge" title="Current Cruise Speed">0.5x</span>
             <button id="btnSpeedUp" class="btn btn-dock btn-stepper" title="Step speed up (+0.25x) []]" aria-label="Increase speed (Shortcut: ])">
               <span class="btn-icon">+</span>
               <kbd class="kbd-badge">]</kbd>
@@ -181,13 +208,13 @@
               min="0.5"
               max="2.5"
               step="0.05"
-              value="1.0"
+              value="0.5"
               aria-label="Speed Multiplier Slider"
               title="Drag to adjust cruise speed (0.5x - 2.5x)"
             />
             <div class="speed-presets">
-              <button class="speed-preset-btn" data-speed="0.5" title="Warmup cruise (0.5x)">0.5x</button>
-              <button class="speed-preset-btn active" data-speed="1.0" title="Normal coast (1.0x)">1.0x</button>
+              <button class="speed-preset-btn active" data-speed="0.5" title="Warmup cruise (0.5x)">0.5x</button>
+              <button class="speed-preset-btn" data-speed="1.0" title="Normal coast (1.0x)">1.0x</button>
               <button class="speed-preset-btn" data-speed="1.5" title="Breeze cruise (1.5x)">1.5x</button>
               <button class="speed-preset-btn" data-speed="2.0" title="Wild swell (2.0x)">2.0x</button>
             </div>
@@ -372,6 +399,10 @@
             <div class="hotkey-row">
               <div class="hotkey-keys"><kbd class="kbd-badge">C</kbd></div>
               <div class="hotkey-action">Recalibrate standing pose baseline</div>
+            </div>
+            <div class="hotkey-row">
+              <div class="hotkey-keys"><kbd class="kbd-badge">F</kbd></div>
+              <div class="hotkey-action">Toggle fullscreen game canvas (hides all control &amp; diagnostic panels)</div>
             </div>
             <div class="hotkey-row">
               <div class="hotkey-keys"><kbd class="kbd-badge">?</kbd> / <kbd class="kbd-badge">/</kbd></div>

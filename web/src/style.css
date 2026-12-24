@@ -1169,3 +1169,124 @@ footer.arcade-footer {
   text-decoration: underline;
   color: #ffffff;
 }
+
+/* ==========================================================================
+   Fullscreen Mode: Canvas Maximization & Overlay Toggle Button
+   ========================================================================== */
+
+/* Transparent overlay button pinned to the canvas top-right corner.
+   Invisible until hovered, then highlighted with tooltip and full clickability. */
+.btn-fullscreen-overlay {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e2e8f0;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  user-select: none;
+  opacity: 0.06;
+  transition: opacity 0.18s ease, background 0.18s ease, border-color 0.18s ease,
+    box-shadow 0.18s ease, transform 0.08s ease;
+}
+
+/* Hover / keyboard focus: highlight, show tooltip (native title) and label */
+.btn-fullscreen-overlay:hover,
+.btn-fullscreen-overlay:focus-visible {
+  opacity: 1;
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.22) 0%, rgba(9, 18, 31, 0.85) 100%);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35), 0 8px 22px rgba(0, 0, 0, 0.55);
+}
+
+.btn-fullscreen-overlay:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.btn-fullscreen-overlay .fs-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Swap expand / collapse glyphs depending on fullscreen state */
+.btn-fullscreen-overlay .fs-icon-collapse {
+  display: none;
+}
+
+body.game-fullscreen-active .btn-fullscreen-overlay .fs-icon-expand {
+  display: none;
+}
+
+body.game-fullscreen-active .btn-fullscreen-overlay .fs-icon-collapse {
+  display: inline-flex;
+}
+
+/* In windowed mode the textual label is hidden until hover to keep it unobtrusive */
+.btn-fullscreen-overlay .fs-label {
+  display: none;
+}
+
+.btn-fullscreen-overlay:hover .fs-label,
+.btn-fullscreen-overlay:focus-visible .fs-label {
+  display: inline;
+}
+
+/* Fullscreen CSS fallback (also drives the in-page maximized layout):
+   the game cabinet fills the entire screen while every control, diagnostic,
+   sidebar, header and footer panel is hidden. */
+body.game-fullscreen-active .arcade-header,
+body.game-fullscreen-active .sidebar.arcade-station,
+body.game-fullscreen-active .command-dock,
+body.game-fullscreen-active footer.arcade-footer,
+body.game-fullscreen-active .screen-glare,
+body.game-fullscreen-active .controls-drawer,
+body.game-fullscreen-active .drawer-backdrop {
+  display: none !important;
+}
+
+body.game-fullscreen-active main.arcade-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  padding: 0;
+  margin: 0;
+  max-width: none;
+  gap: 0;
+  background: #000000;
+}
+
+body.game-fullscreen-active .game-container.arcade-cabinet {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: #000000;
+}
+
+/* True browser Fullscreen API element keeps identical chrome-less layout */
+.game-container.arcade-cabinet:fullscreen {
+  border: none;
+  border-radius: 0;
+  background: #000000;
+  max-width: none;
+}
+
+.game-container.arcade-cabinet:fullscreen #commandDock,
+.game-container.arcade-cabinet:fullscreen .screen-glare {
+  display: none !important;
+}
