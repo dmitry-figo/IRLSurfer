@@ -50,14 +50,22 @@ flowchart TD
 ## Invariant Body Space Metric Normalization
 
 Under pinhole camera geometry:
-$$x_{screen} = f \frac{X}{Z}$$
 
-Where $f$ is focal length, $X$ is physical lateral displacement, and $Z$ is camera distance.
-Shoulder width scales with the exact same factor:
-$$W_s = f \frac{W_{physical}}{Z}$$
+$$
+x_{screen} = f \frac{X}{Z}
+$$
+
+Where $f$ is focal length, $X$ is physical lateral displacement, and $Z$ is camera distance. Shoulder width scales with the exact same factor:
+
+$$
+W_s = f \frac{W_{physical}}{Z}
+$$
 
 Dividing lateral displacement by real-time shoulder width cancels both distance $Z$ and focal length $f$:
-$$\Delta \tilde{x} = \frac{x_{screen} - B_x}{W_s} = \frac{X - X_0}{W_{physical}}$$
+
+$$
+\Delta \tilde{x} = \frac{x_{screen} - B_x}{W_s} = \frac{X - X_0}{W_{physical}}
+$$
 
 This renders all lane thresholds, jump heights, and hoverboard gestures **100% invariant to camera distance and player stature**.
 

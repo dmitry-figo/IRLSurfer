@@ -165,14 +165,30 @@ Camera Sensor Space (Normalized [0, 1])           Invariant Torso Metric Space
 ```
 
 #### Mathematical Derivation
+
 Let the torso centroid $\mathbf{C} = (C_x, C_y)$ be defined by the midpoint of the bilateral shoulder and hip joints:
-$$C_x = \frac{x_{ls} + x_{rs} + x_{lh} + x_{rh}}{4}, \quad C_y = \frac{y_{ls} + y_{rs} + y_{lh} + y_{rh}}{4}$$
+
+$$
+C_x = \frac{x_{ls} + x_{rs} + x_{lh} + x_{rh}}{4}, \quad C_y = \frac{y_{ls} + y_{rs} + y_{lh} + y_{rh}}{4}
+$$
 
 Instantaneous shoulder width $W_s$ measures the Euclidean distance between left and right acromion landmarks:
-$$W_s = \lVert \mathbf{p}_{ls} - \mathbf{p}_{rs} \rVert_2 = \sqrt{(x_{ls} - x_{rs})^2 + (y_{ls} - y_{rs})^2}$$
 
-Under a standard pinhole camera projection, an anatomical dimension $X_{world}$ at camera distance $Z$ projects to pixel distance $x = f \frac{X_{world}}{Z}$. Calculating normalized displacement relative to calibrated baseline $B_x$:
-$$\Delta x = \frac{x' - B_x}{W_s} = \frac{f \frac{X' - B_{X}}{Z}}{f \frac{W_{world}}{Z}} = \frac{X' - B_{X}}{W_{world}}$$
+$$
+W_s = \lVert \mathbf{p}_\mathrm{ls} - \mathbf{p}_\mathrm{rs} \rVert_2 = \sqrt{(x_{ls} - x_{rs})^2 + (y_{ls} - y_{rs})^2}
+$$
+
+Under a standard pinhole camera projection, an anatomical dimension $X_{world}$ at camera distance $Z$ projects to pixel distance
+
+$$
+x = f \frac{X_{world}}{Z}
+$$
+
+Calculating normalized displacement relative to calibrated baseline $B_x$:
+
+$$
+\Delta x = \frac{x' - B_x}{W_s} = \frac{f \frac{X' - B_{X}}{Z}}{f \frac{W_{world}}{Z}} = \frac{X' - B_{X}}{W_{world}}
+$$
 
 The depth factor $Z$ and focal length $f$ identically cancel out. Displacements are measured in pure units of shoulder widths, making all threshold constants invariant to user height, body proportions, and lens distance. The horizontal axis is mirrored ($x' = 1 - C_x$) so a physical sidestep to the right commands a right lane switch.
 
@@ -184,9 +200,17 @@ Raw landmark streams from neural pose estimators exhibit high-frequency jitter c
 
 IRLSurfer employs the **One Euro (1€) Filter** ([Casiez et al., CHI 2012](https://dl.acm.org/doi/10.1145/2207676.2208639)), an adaptive speed-based filter:
 
-$$\hat{\dot{x}}_k = \alpha_d \cdot \frac{x_k - \hat{x}_{k-1}}{\Delta t} + (1 - \alpha_d) \hat{\dot{x}}_{k-1}$$
-$$f_c = f_{c,min} + \beta |\hat{\dot{x}}_k|$$
-$$\alpha = \frac{1}{1 + \frac{\tau}{\Delta t}}, \quad \text{where } \tau = \frac{1}{2 \pi f_c}$$
+$$
+\hat{\dot{x}}_k = \alpha_d \cdot \frac{x_k - \hat{x}_{k-1}}{\Delta t} + (1 - \alpha_d) \hat{\dot{x}}_{k-1}
+$$
+
+$$
+f_c = f_{c,min} + \beta |\hat{\dot{x}}_k|
+$$
+
+$$
+\alpha = \frac{1}{1 + \frac{\tau}{\Delta t}}, \quad \text{where } \tau = \frac{1}{2 \pi f_c}
+$$
 
 * **Stationary Regime ($|\hat{\dot{x}}| \approx 0$)**: Cutoff frequency defaults to $f_{c,min} = 1.0\text{ Hz}$, eliminating stationary jitter and preventing landmark tremble from drifting the baseline.
 * **Ballistic Regime ($|\hat{\dot{x}}| \gg 0$)**: Cutoff frequency dynamically expands proportional to velocity parameter $\beta = 0.05$, removing phase delay during rapid jumps, ducks, and lane switches.
