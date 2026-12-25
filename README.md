@@ -20,7 +20,9 @@
 
 **IRLSurfer** is an edge computer vision controller that translates whole-body kinematics from an ordinary webcam into low-latency keyboard inputs to control Subway Surfers in real time.
 
-In the real world, the human body does not get enough movement to sustain normal functioning and general functional agility. Modern advances in CV, VR, AR, TTS and ASR make it possible to play familiar, engaging computer games at a new level of realism and truly in motion — with the whole body moving, not just three fingers of one hand. And the video stream never leaves your computer: all CV processing is local, so once this game controller is loaded you can keep playing offline.
+In the real world, the human body does not get enough movement to sustain normal functioning and general functional agility. Modern advances in CV, VR, AR, TTS and ASR make it possible to play familiar, engaging computer games at a new level of realism and truly in motion — with the whole body moving, not just three fingers of one hand.
+
+**Minimalism and privacy.** To reliably recognize InRealLife movements, the controller needs only one available webcam and good lighting (0 special devices). And the video stream never leaves your computer: all CV processing is local, so once this game controller is loaded you can keep playing offline.
 
 Most computer vision input projects suffer from spatial sensitivity (breaking when players shift relative to the lens), high-frequency landmark jitter, and false keystroke triggers caused by baseline drift or natural idle fidgeting. IRLSurfer eliminates these failure modes through an end-to-end deterministic pipeline: MediaPipe Pose landmark extraction, perspective-invariant body space normalization ($W_s$ scaling), adaptive speed-based low-pass filtering (One Euro Filter), and a Schmitt-trigger finite state machine with velocity gating.
 
