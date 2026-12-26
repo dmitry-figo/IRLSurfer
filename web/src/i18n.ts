@@ -39,6 +39,17 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
   'fs.aria': { ru: 'Полный экран (Горячая клавиша: F)', en: 'Fullscreen (Hotkey: F)' },
   'fs.ariaExit': { ru: 'Выйти из полного экрана (Горячая клавиша: F)', en: 'Exit fullscreen (Hotkey: F)' },
 
+  // --- Settings -----------------------------------------------------------
+  'settings.title': { ru: 'Настройки', en: 'Settings' },
+  'settings.autoFullscreen': {
+    ru: 'Автоматический полноэкранный режим',
+    en: 'Automatic fullscreen mode',
+  },
+  'settings.autoFullscreenHint': {
+    ru: 'При запуске сразу открывает панель камеры на весь экран, затем после калибровки — игру. Состояние запоминается.',
+    en: 'On launch, opens the camera panel full screen, then the game after calibration. The choice is remembered.',
+  },
+
   // --- Command dock -------------------------------------------------------
   'dock.aria': { ru: 'Панель управления игрой', en: 'Game Command Dock' },
   'dock.actionsAria': { ru: 'Действия игры', en: 'Game Actions' },

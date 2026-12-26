@@ -4,12 +4,20 @@
  * camera HUD, and HTML5 Canvas arcade runner.
  */
 
-import { GestureDetector, DistanceStatus, GestureEvent } from './detector';
+import { GestureDetector, DetectorState, DistanceStatus, GestureEvent } from './detector';
 import { GameRunner } from './game';
 import { CameraHUD } from './hud';
 import { PoseTracker } from './pose';
 import { getLang, toggleLang, t } from './i18n';
 import { applyTranslations } from './i18n-dom';
+import {
+  Stage,
+  StageEvent,
+  initialStage,
+  loadAutoFullscreen,
+  nextStage,
+  saveAutoFullscreen,
+} from './startupFlow';
 
 // Apply the localized UI as early as possible: the module script is deferred,
 // so the DOM is already parsed and Russian (default) is painted first.
@@ -46,11 +54,16 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   const gameStage = document.getElementById('gameStage') as HTMLElement | null;
   const btnFullscreen = document.getElementById('btnFullscreen') as HTMLButtonElement | null;
+  const btnFullscreenCamera = document.getElementById(
+    'btnFullscreenCamera',
+  ) as HTMLButtonElement | null;
+  const toggleAutoFullscreen = document.getElementById(
+    'toggleAutoFullscreen',
+  ) as HTMLButtonElement | null;
   const btnLang = document.getElementById('btnLang') as HTMLButtonElement | null;
 
-  // Initialize Game Runner
+  // Initialize Game Runner (started only when the game stage is reached)
   const game = new GameRunner(gameCanvas);
-  game.start();
 
   // Initialize Detector & HUD
   const detector = new GestureDetector();
@@ -92,42 +105,85 @@ window.addEventListener('DOMContentLoaded', async () => {
   drawerBackdrop?.addEventListener('click', closeDrawer);
 
   // ==========================================================================
-  // Fullscreen Mode: maximize the game canvas, hide all control & diagnostic panels.
+  // Fullscreen Mode: maximize the active stage (camera setup panel or game
+  // canvas), hide all control & diagnostic panels.
   // Uses the browser Fullscreen API when available, with a CSS-only fallback
   // (body class) for unsupported / blocked environments.
   // ==========================================================================
   const FULLSCREEN_CLASS = 'game-fullscreen-active';
+  const CAMERA_FULLSCREEN_CLASS = 'stage-camera-fullscreen';
+
+  // Auto-fullscreen startup flow: enabled by default, remembered between reloads.
+  let autoFullscreen = loadAutoFullscreen();
+  let currentStage: Stage = initialStage(autoFullscreen);
+  let gameStarted = false;
+
+  function isCameraFullscreen(): boolean {
+    return document.body.classList.contains(CAMERA_FULLSCREEN_CLASS);
+  }
 
   function isFullscreenActive(): boolean {
-    return document.fullscreenElement != null || document.body.classList.contains(FULLSCREEN_CLASS);
+    return (
+      document.fullscreenElement != null ||
+      document.body.classList.contains(FULLSCREEN_CLASS) ||
+      isCameraFullscreen()
+    );
+  }
+
+  function fullscreenButtons(): HTMLButtonElement[] {
+    return [btnFullscreen, btnFullscreenCamera].filter(
+      (btn): btn is HTMLButtonElement => btn !== null,
+    );
   }
 
   function updateFullscreenButton(): void {
-    if (!btnFullscreen) return;
     const active = isFullscreenActive();
-    btnFullscreen.title = active ? t('fs.titleExit') : t('fs.title');
-    btnFullscreen.setAttribute('aria-label', active ? t('fs.ariaExit') : t('fs.aria'));
-    btnFullscreen.setAttribute('aria-pressed', active ? 'true' : 'false');
-    const labelEl = btnFullscreen.querySelector('.fs-label');
-    if (labelEl) labelEl.textContent = t('fs.label');
+    for (const btn of fullscreenButtons()) {
+      btn.title = active ? t('fs.titleExit') : t('fs.title');
+      btn.setAttribute('aria-label', active ? t('fs.ariaExit') : t('fs.aria'));
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      const labelEl = btn.querySelector('.fs-label');
+      if (labelEl) labelEl.textContent = t('fs.label');
+    }
+  }
+
+  function syncHudBackingStore(): void {
+    // Keep the webcam HUD sharp when the camera panel fills the screen
+    const cameraMax = isCameraFullscreen();
+    const w = cameraMax ? 1280 : 640;
+    const h = cameraMax ? 960 : 480;
+    if (hudCanvas.width !== w || hudCanvas.height !== h) {
+      hudCanvas.width = w;
+      hudCanvas.height = h;
+    }
   }
 
   function applyFullscreenDomState(active: boolean): void {
-    document.body.classList.toggle(FULLSCREEN_CLASS, active);
+    const cameraExpanded = active && currentStage === 'camera' && autoFullscreen;
+    document.body.classList.toggle(CAMERA_FULLSCREEN_CLASS, cameraExpanded);
+    document.body.classList.toggle(FULLSCREEN_CLASS, active && !cameraExpanded);
+    // The game cabinet is off-screen during the camera setup stage
+    gameStage?.setAttribute('aria-hidden', cameraExpanded ? 'true' : 'false');
     if (active) {
       // Diagnostic/control overlays must not linger above the maximized canvas
       closeDrawer();
     }
     // Let the browser settle the new layout, then resync canvas backing store
-    requestAnimationFrame(() => game.resize());
+    requestAnimationFrame(() => {
+      syncHudBackingStore();
+      game.resize();
+    });
     updateFullscreenButton();
   }
 
   async function enterFullscreen(): Promise<void> {
     if (isFullscreenActive()) return;
-    if (gameStage && typeof gameStage.requestFullscreen === 'function') {
+    // Request fullscreen on the document root so the maximized surface survives
+    // the camera-setup -> game stage handover without re-requesting.
+    const target = document.documentElement;
+    if (target && typeof target.requestFullscreen === 'function') {
       try {
-        await gameStage.requestFullscreen({ navigationUI: 'hide' } as FullscreenOptions);
+        await target.requestFullscreen({ navigationUI: 'hide' } as FullscreenOptions);
         // fullscreenchange event applies the DOM state; nothing else to do here
         return;
       } catch {
@@ -135,6 +191,21 @@ window.addEventListener('DOMContentLoaded', async () => {
       }
     }
     applyFullscreenDomState(true);
+  }
+
+  let nativeFullscreenRequested = false;
+  function requestNativeFullscreenQuietly(): void {
+    if (nativeFullscreenRequested) return;
+    if (document.fullscreenElement != null) return;
+    const target = document.documentElement;
+    if (!target || typeof target.requestFullscreen !== 'function') return;
+    nativeFullscreenRequested = true;
+    try {
+      const pending = target.requestFullscreen({ navigationUI: 'hide' } as FullscreenOptions);
+      if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+    } catch {
+      // ignore — CSS maximized layout still applies
+    }
   }
 
   async function exitFullscreen(): Promise<void> {
@@ -164,11 +235,71 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   window.addEventListener('resize', () => {
     // Keep canvas crisp after OS-level fullscreen transitions / window changes
+    syncHudBackingStore();
     game.resize();
   });
 
+  // --- Stage machine: camera setup panel -> game canvas ---------------------
+  function startGameIfNeeded(): void {
+    if (gameStarted) return;
+    gameStarted = true;
+    game.resize();
+    game.start();
+  }
+
+  function goToStage(event: StageEvent): void {
+    const next = nextStage(currentStage, event, autoFullscreen);
+    if (next === currentStage) return;
+    currentStage = next;
+    if (currentStage === 'game') {
+      startGameIfNeeded();
+      // The game canvas opens maximized as well when auto-fullscreen is on
+      applyFullscreenDomState(autoFullscreen);
+      if (autoFullscreen) requestNativeFullscreenQuietly();
+    } else {
+      applyFullscreenDomState(autoFullscreen);
+    }
+  }
+
   btnFullscreen?.addEventListener('click', toggleFullscreen);
+  btnFullscreenCamera?.addEventListener('click', toggleFullscreen);
+
+  // Settings: auto-fullscreen toggle (persisted in localStorage)
+  if (toggleAutoFullscreen) {
+    const syncAutoFullscreenSwitch = () => {
+      toggleAutoFullscreen.setAttribute('aria-checked', autoFullscreen ? 'true' : 'false');
+    };
+    syncAutoFullscreenSwitch();
+    toggleAutoFullscreen.addEventListener('click', () => {
+      autoFullscreen = !autoFullscreen;
+      saveAutoFullscreen(autoFullscreen);
+      syncAutoFullscreenSwitch();
+      if (!autoFullscreen && currentStage === 'camera') {
+        // New behavior disabled mid-setup: return to the classic game layout
+        currentStage = 'game';
+        startGameIfNeeded();
+        applyFullscreenDomState(false);
+      }
+    });
+  }
+
+  // Startup stage: with auto-fullscreen the camera setup panel is shown first,
+  // expanded to the whole viewport; otherwise the classic game layout is used.
+  if (currentStage === 'game') {
+    startGameIfNeeded();
+    applyFullscreenDomState(false);
+  } else {
+    applyFullscreenDomState(autoFullscreen);
+  }
   updateFullscreenButton();
+
+  // Browsers only allow the native Fullscreen API from a user gesture, so the
+  // CSS maximized layout is applied immediately and upgraded on first input.
+  const unlockNativeFullscreen = () => {
+    if (autoFullscreen && isFullscreenActive()) requestNativeFullscreenQuietly();
+  };
+  window.addEventListener('pointerdown', unlockNativeFullscreen, { passive: true });
+  window.addEventListener('keydown', unlockNativeFullscreen, { passive: true });
 
 
   // Pause / Resume toggle button and status
@@ -329,6 +460,8 @@ window.addEventListener('DOMContentLoaded', async () => {
       btnModeWebcam.classList.remove('active');
       detector.pause();
       updateDistanceBadge();
+      // Skipping/refusing the camera hands over to the game stage
+      goToStage('skipToGame');
     } else {
       btnModeKeyboard.classList.remove('active');
       btnModeWebcam.classList.add('active');
@@ -382,7 +515,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       closeDrawer();
       // If fullscreen was activated via the CSS fallback (no Fullscreen API element),
       // Esc also exits the maximized mode. Native fullscreen is dismissed by the browser.
-      if (document.fullscreenElement == null && document.body.classList.contains(FULLSCREEN_CLASS)) {
+      if (document.fullscreenElement == null && (document.body.classList.contains(FULLSCREEN_CLASS) || isCameraFullscreen())) {
         applyFullscreenDomState(false);
       }
     } else if (e.key === '[') {
@@ -458,6 +591,12 @@ window.addEventListener('DOMContentLoaded', async () => {
       `;
       document.getElementById('btnRetryCam')?.addEventListener('click', startCameraTracking);
       document.getElementById('btnFallbackKeyboard')?.addEventListener('click', () => setMode('keyboard'));
+      // Camera refused/unavailable: automatically hand over to the game canvas
+      const errName = err instanceof DOMException ? err.name : '';
+      const denied =
+        errName === 'NotAllowedError' || errName === 'PermissionDeniedError';
+      goToStage(denied ? 'cameraDenied' : 'cameraError');
+      setMode('keyboard');
     }
   }
 
@@ -478,7 +617,12 @@ window.addEventListener('DOMContentLoaded', async () => {
     const { frame, rawLandmarks } = poseTracker.detect(now);
 
     if (frame) {
+      const wasCalibrating = detector.state === DetectorState.CALIBRATING;
       const events = detector.processFrame(frame);
+      if (wasCalibrating && detector.state === DetectorState.ACTIVE) {
+        // Calibration finished: move on to the game canvas automatically
+        goToStage('calibrationDone');
+      }
       updateDistanceBadge();
       for (const ev of events) {
         hud.showGestureBanner(ev);
