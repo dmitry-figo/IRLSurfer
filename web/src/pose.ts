@@ -11,11 +11,35 @@ import {
 import { Frame, Landmark } from './landmarks';
 import { t } from './i18n';
 
+export type PoseDelegate = 'GPU' | 'CPU';
+
+/** Reports the real WebGL renderer so a software fallback is easy to spot. */
+function describeGlRenderer(): string {
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = (canvas.getContext('webgl2') ||
+      canvas.getContext('webgl')) as WebGLRenderingContext | null;
+    if (!gl) return 'no-webgl';
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    return ext
+      ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+      : String(gl.getParameter(gl.RENDERER));
+  } catch {
+    return 'unknown';
+  }
+}
+
 export class PoseTracker {
   private landmarker: PoseLandmarker | null = null;
   private videoElement: HTMLVideoElement | null = null;
   private stream: MediaStream | null = null;
   private lastVideoTime: number = -1;
+  private activeDelegate: PoseDelegate | null = null;
+
+  /** Which delegate actually initialized: 'GPU' or 'CPU' (null until init). */
+  get delegate(): PoseDelegate | null {
+    return this.activeDelegate;
+  }
 
   async init(
     wasmPath: string = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
@@ -31,6 +55,7 @@ export class PoseTracker {
         runningMode: 'VIDEO',
         numPoses: 1,
       });
+      this.activeDelegate = 'GPU';
     } catch (e) {
       console.warn('Failed GPU delegate initialization, falling back to CPU:', e);
       this.landmarker = await PoseLandmarker.createFromOptions(vision, {
@@ -41,7 +66,11 @@ export class PoseTracker {
         runningMode: 'VIDEO',
         numPoses: 1,
       });
+      this.activeDelegate = 'CPU';
     }
+    console.info(
+      `[pose] delegate=${this.activeDelegate}, webgl=${describeGlRenderer()}`,
+    );
   }
 
   get isReady(): boolean {
@@ -98,13 +127,14 @@ export class PoseTracker {
   detect(timestampMs: number): {
     frame: Frame | null;
     rawLandmarks: Landmark[] | null;
+    updated: boolean;
   } {
     if (!this.landmarker || !this.videoElement || this.videoElement.readyState < 2) {
-      return { frame: null, rawLandmarks: null };
+      return { frame: null, rawLandmarks: null, updated: false };
     }
 
     if (this.videoElement.currentTime === this.lastVideoTime) {
-      return { frame: null, rawLandmarks: null };
+      return { frame: null, rawLandmarks: null, updated: false };
     }
     this.lastVideoTime = this.videoElement.currentTime;
 
@@ -114,11 +144,11 @@ export class PoseTracker {
     );
 
     if (!result.landmarks || result.landmarks.length === 0) {
-      return { frame: null, rawLandmarks: null };
+      return { frame: null, rawLandmarks: null, updated: true };
     }
 
     const landmarks = result.landmarks[0];
     const frame = Frame.fromMediaPipe(landmarks, timestampMs / 1000.0);
-    return { frame, rawLandmarks: landmarks };
+    return { frame, rawLandmarks: landmarks, updated: true };
   }
 }

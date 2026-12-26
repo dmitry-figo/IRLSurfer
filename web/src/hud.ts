@@ -50,6 +50,11 @@ export class CameraHUD {
     this.bannerAlpha = 1.0;
   }
 
+  /** True while an animated overlay (gesture banner fade) still needs frames. */
+  get needsRender(): boolean {
+    return this.bannerAlpha > 0.01;
+  }
+
   render(
     video: HTMLVideoElement | null,
     landmarks: Landmark[] | null,
@@ -224,8 +229,6 @@ export class CameraHUD {
     ctx.save();
     ctx.strokeStyle = '#0284c7';
     ctx.lineWidth = 4;
-    ctx.shadowColor = 'rgba(56, 189, 248, 0.6)';
-    ctx.shadowBlur = 10;
     ctx.lineCap = 'round';
 
     for (const [i, j] of connections) {
@@ -265,8 +268,6 @@ export class CameraHUD {
         if (isWrist) {
           // Luminous golden wrists (Gesture triggers)
           ctx.fillStyle = '#fbbf24';
-          ctx.shadowColor = 'rgba(245, 158, 11, 0.8)';
-          ctx.shadowBlur = 12;
           ctx.beginPath();
           ctx.arc(p.x, p.y, 7.5, 0, Math.PI * 2);
           ctx.fill();
@@ -280,16 +281,12 @@ export class CameraHUD {
         } else if (isElbow) {
           // Seafoam elbow joints
           ctx.fillStyle = '#34d399';
-          ctx.shadowColor = 'rgba(52, 211, 153, 0.6)';
-          ctx.shadowBlur = 8;
           ctx.beginPath();
           ctx.arc(p.x, p.y, 5.5, 0, Math.PI * 2);
           ctx.fill();
         } else {
           // Coral shoulder & hip anchors
           ctx.fillStyle = '#fb7185';
-          ctx.shadowColor = 'rgba(251, 113, 133, 0.6)';
-          ctx.shadowBlur = 8;
           ctx.beginPath();
           ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
           ctx.fill();
