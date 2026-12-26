@@ -8,6 +8,7 @@ import { GestureDetector, DetectorState, DistanceStatus, GestureEvent } from './
 import { GameRunner } from './game';
 import { CameraHUD } from './hud';
 import { PoseTracker } from './pose';
+import { Landmark } from './landmarks';
 import { getLang, toggleLang, t } from './i18n';
 import { applyTranslations } from './i18n-dom';
 import {
@@ -57,6 +58,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   const btnFullscreenCamera = document.getElementById(
     'btnFullscreenCamera',
   ) as HTMLButtonElement | null;
+  const btnSkipCamera = document.getElementById('btnSkipCamera') as HTMLButtonElement | null;
   const toggleAutoFullscreen = document.getElementById(
     'toggleAutoFullscreen',
   ) as HTMLButtonElement | null;
@@ -148,10 +150,11 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
 
   function syncHudBackingStore(): void {
-    // Keep the webcam HUD sharp when the camera panel fills the screen
+    // Keep the webcam HUD sharp when the camera panel fills the screen,
+    // but stay below 720p: a 1280x960 CPU canvas cut the frame rate in half
     const cameraMax = isCameraFullscreen();
-    const w = cameraMax ? 1280 : 640;
-    const h = cameraMax ? 960 : 480;
+    const w = cameraMax ? 960 : 640;
+    const h = cameraMax ? 720 : 480;
     if (hudCanvas.width !== w || hudCanvas.height !== h) {
       hudCanvas.width = w;
       hudCanvas.height = h;
@@ -193,13 +196,13 @@ window.addEventListener('DOMContentLoaded', async () => {
     applyFullscreenDomState(true);
   }
 
-  let nativeFullscreenRequested = false;
+  // Browsers only allow the native Fullscreen API from a user gesture, so this
+  // is called directly from the gesture handlers where the user commits to the
+  // camera setup: enabling the webcam or refusing/skipping it.
   function requestNativeFullscreenQuietly(): void {
-    if (nativeFullscreenRequested) return;
     if (document.fullscreenElement != null) return;
     const target = document.documentElement;
     if (!target || typeof target.requestFullscreen !== 'function') return;
-    nativeFullscreenRequested = true;
     try {
       const pending = target.requestFullscreen({ navigationUI: 'hide' } as FullscreenOptions);
       if (pending && typeof pending.catch === 'function') pending.catch(() => {});
@@ -292,14 +295,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     applyFullscreenDomState(autoFullscreen);
   }
   updateFullscreenButton();
-
-  // Browsers only allow the native Fullscreen API from a user gesture, so the
-  // CSS maximized layout is applied immediately and upgraded on first input.
-  const unlockNativeFullscreen = () => {
-    if (autoFullscreen && isFullscreenActive()) requestNativeFullscreenQuietly();
-  };
-  window.addEventListener('pointerdown', unlockNativeFullscreen, { passive: true });
-  window.addEventListener('keydown', unlockNativeFullscreen, { passive: true });
 
 
   // Pause / Resume toggle button and status
@@ -450,11 +445,16 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   let isWebcamRunning = false;
   let lastCameraFrameTime = performance.now();
+  let lastLandmarks: Landmark[] | null = null;
   let frameCount = 0;
   let fpsTimer = performance.now();
 
   // Mode switching
   function setMode(mode: 'keyboard' | 'webcam'): void {
+    if (mode === 'webcam' && autoFullscreen && currentStage === 'camera') {
+      // User committed to the webcam: this gesture may enter native fullscreen
+      requestNativeFullscreenQuietly();
+    }
     if (mode === 'keyboard') {
       btnModeKeyboard.classList.add('active');
       btnModeWebcam.classList.remove('active');
@@ -478,6 +478,8 @@ window.addEventListener('DOMContentLoaded', async () => {
   btnModeKeyboard.addEventListener('click', () => setMode('keyboard'));
   btnModeWebcam.addEventListener('click', () => setMode('webcam'));
   btnEnableCam.addEventListener('click', () => setMode('webcam'));
+  // Skip camera setup: no camera, keyboard-only game (gesture also unlocks fullscreen)
+  btnSkipCamera?.addEventListener('click', () => setMode('keyboard'));
 
   // Recalibrate
   btnRecalibrate.addEventListener('click', () => {
@@ -560,6 +562,7 @@ window.addEventListener('DOMContentLoaded', async () => {
 
       isWebcamRunning = true;
       cameraPrompt.classList.add('hidden');
+      cameraFps.textContent = `0 FPS · ${poseTracker.delegate ?? 'CPU'}`;
       detector.recalibrate();
 
       requestAnimationFrame(visionLoop);
@@ -606,15 +609,17 @@ window.addEventListener('DOMContentLoaded', async () => {
     const dt = (now - lastCameraFrameTime) / 1000.0;
     lastCameraFrameTime = now;
 
-    // Calculate Vision FPS
-    frameCount++;
-    if (now - fpsTimer >= 1000.0) {
-      cameraFps.textContent = `${frameCount} FPS`;
-      frameCount = 0;
-      fpsTimer = now;
-    }
+    const { frame, rawLandmarks, updated } = poseTracker.detect(now);
 
-    const { frame, rawLandmarks } = poseTracker.detect(now);
+    // Calculate Vision FPS (only frames actually processed by pose tracking)
+    if (updated) {
+      frameCount++;
+      if (now - fpsTimer >= 1000.0) {
+        cameraFps.textContent = `${frameCount} FPS · ${poseTracker.delegate ?? 'CPU'}`;
+        frameCount = 0;
+        fpsTimer = now;
+      }
+    }
 
     if (frame) {
       const wasCalibrating = detector.state === DetectorState.CALIBRATING;
@@ -649,7 +654,14 @@ window.addEventListener('DOMContentLoaded', async () => {
       }
     }
 
-    hud.render(video, rawLandmarks, detector, dt);
+    if (updated) lastLandmarks = rawLandmarks;
+
+    // Redraw the HUD only when a new camera frame arrived (or while a gesture
+    // banner is fading), and never while the game canvas covers the camera.
+    const hudVisible = !document.body.classList.contains(FULLSCREEN_CLASS);
+    if (hudVisible && (updated || hud.needsRender)) {
+      hud.render(video, lastLandmarks, detector, dt);
+    }
     requestAnimationFrame(visionLoop);
   }
 });

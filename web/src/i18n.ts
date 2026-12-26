@@ -156,6 +156,18 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
   },
   'cam.retry': { ru: 'Повторить попытку', en: 'Retry Camera' },
   'cam.playKeyboard': { ru: 'Играть с клавиатуры', en: 'Play with Keyboard' },
+  'cam.skip': {
+    ru: 'Пропустить — играть с клавиатуры',
+    en: 'Skip — play with keyboard',
+  },
+  'cam.skipTitle': {
+    ru: 'Пропустить включение и калибровку камеры — сразу играть с клавиатуры',
+    en: 'Skip camera setup and calibration — play with the keyboard right away',
+  },
+  'cam.skipAria': {
+    ru: 'Пропустить камеру и играть с клавиатуры',
+    en: 'Skip the camera and play with the keyboard',
+  },
 
   // --- How-to-play decal --------------------------------------------------
   'decal.title': { ru: 'КАК ИГРАТЬ', en: 'HOW TO PLAY' },
