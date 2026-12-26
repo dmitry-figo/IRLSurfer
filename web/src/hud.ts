@@ -19,6 +19,12 @@ export class CameraHUD {
   private ctx: CanvasRenderingContext2D;
   private lastBannerText: string = '';
   private bannerAlpha: number = 0;
+  private renderMsAvg = 0;
+
+  /** Exponential moving average of one render() call, in ms. */
+  get avgRenderMs(): number {
+    return this.renderMsAvg;
+  }
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -56,6 +62,19 @@ export class CameraHUD {
   }
 
   render(
+    video: HTMLVideoElement | null,
+    landmarks: Landmark[] | null,
+    detector: GestureDetector,
+    dt: number,
+  ): void {
+    const t0 = performance.now();
+    this.drawFrame(video, landmarks, detector, dt);
+    const ms = performance.now() - t0;
+    this.renderMsAvg =
+      this.renderMsAvg === 0 ? ms : this.renderMsAvg * 0.9 + ms * 0.1;
+  }
+
+  private drawFrame(
     video: HTMLVideoElement | null,
     landmarks: Landmark[] | null,
     detector: GestureDetector,

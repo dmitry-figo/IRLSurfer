@@ -7,8 +7,9 @@
 import { GestureDetector, DetectorState, DistanceStatus, GestureEvent } from './detector';
 import { GameRunner } from './game';
 import { CameraHUD } from './hud';
-import { PoseTracker } from './pose';
-import { Landmark } from './landmarks';
+import { PoseTracker, PoseDelegate } from './pose';
+import { FrameGate } from './frameGate';
+import { Landmark, Frame } from './landmarks';
 import { getLang, toggleLang, t } from './i18n';
 import { applyTranslations } from './i18n-dom';
 import {
@@ -25,6 +26,9 @@ import {
 applyTranslations(getLang());
 
 window.addEventListener('DOMContentLoaded', async () => {
+  // Frame-timing diagnostics: enabled in dev and with ?debug in any build
+  const poseDebug =
+    import.meta.env.DEV || new URLSearchParams(window.location.search).has('debug');
   const gameCanvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
   const hudCanvas = document.getElementById('hudCanvas') as HTMLCanvasElement;
   const video = document.getElementById('webcamVideo') as HTMLVideoElement;
@@ -201,6 +205,10 @@ window.addEventListener('DOMContentLoaded', async () => {
   // camera setup: enabling the webcam or refusing/skipping it.
   function requestNativeFullscreenQuietly(): void {
     if (document.fullscreenElement != null) return;
+    // Without an active user gesture the browser rejects the request and logs
+    // an error, so bail out instead of spamming the console
+    const activation = navigator.userActivation;
+    if (activation && !activation.isActive) return;
     const target = document.documentElement;
     if (!target || typeof target.requestFullscreen !== 'function') return;
     try {
@@ -413,9 +421,14 @@ window.addEventListener('DOMContentLoaded', async () => {
   });
 
   // Vision distance status badge updater
+  let lastBadgeKey = '';
   function updateDistanceBadge(): void {
     if (!visionDistanceBadge) return;
-    if (btnModeKeyboard.classList.contains('active')) {
+    const kb = btnModeKeyboard.classList.contains('active');
+    const key = kb ? 'kb' : String(detector.lastDistanceStatus);
+    if (key === lastBadgeKey) return;
+    lastBadgeKey = key;
+    if (kb) {
       visionDistanceBadge.className = 'vision-distance-badge status-standby';
       visionDistanceBadge.innerHTML = `<span class="badge-icon">⌨️</span><span class="badge-text">${t('badge.keyboard')}</span>`;
       return;
@@ -448,6 +461,8 @@ window.addEventListener('DOMContentLoaded', async () => {
   let lastLandmarks: Landmark[] | null = null;
   let frameCount = 0;
   let fpsTimer = performance.now();
+  let lastSlowLog = 0;
+  const frameGate = new FrameGate();
 
   // Mode switching
   function setMode(mode: 'keyboard' | 'webcam'): void {
@@ -539,6 +554,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     updateFullscreenButton();
     updatePauseButton();
     updateMuteButton();
+    lastBadgeKey = '';
     updateDistanceBadge();
   }
 
@@ -547,6 +563,30 @@ window.addEventListener('DOMContentLoaded', async () => {
     refreshLanguage();
   });
 
+  // Pose delegate preference: ?delegate=cpu|gpu overrides the remembered choice
+  const POSE_DELEGATE_KEY = 'irlsurfer_pose_delegate';
+  function preferredPoseDelegate(): PoseDelegate {
+    try {
+      const q = new URLSearchParams(window.location.search).get('delegate');
+      if (q === 'cpu') return 'CPU';
+      if (q === 'gpu') return 'GPU';
+      const stored = localStorage.getItem(POSE_DELEGATE_KEY);
+      if (stored === 'cpu') return 'CPU';
+      if (stored === 'gpu') return 'GPU';
+    } catch {
+      // ignore storage/URL failures
+    }
+    return 'GPU';
+  }
+  function rememberPoseDelegate(d: PoseDelegate | null): void {
+    if (!d) return;
+    try {
+      localStorage.setItem(POSE_DELEGATE_KEY, d.toLowerCase());
+    } catch {
+      // ignore
+    }
+  }
+
   // Camera tracking loop
   async function startCameraTracking(): Promise<void> {
     try {
@@ -554,7 +594,8 @@ window.addEventListener('DOMContentLoaded', async () => {
       cameraPrompt.classList.remove('hidden');
 
       if (!poseTracker.isReady) {
-        await poseTracker.init();
+        await poseTracker.init(undefined, undefined, preferredPoseDelegate());
+        rememberPoseDelegate(poseTracker.delegate);
       }
 
       cameraPrompt.innerHTML = `<p>${t('cam.requesting')}</p>`;
@@ -563,6 +604,11 @@ window.addEventListener('DOMContentLoaded', async () => {
       isWebcamRunning = true;
       cameraPrompt.classList.add('hidden');
       cameraFps.textContent = `0 FPS · ${poseTracker.delegate ?? 'CPU'}`;
+      if (poseDebug) {
+        console.info(
+          `[cam] video=${video.videoWidth}x${video.videoHeight}, hud=${hudCanvas.width}x${hudCanvas.height}, delegate=${poseTracker.delegate}`,
+        );
+      }
       detector.recalibrate();
 
       requestAnimationFrame(visionLoop);
@@ -606,29 +652,53 @@ window.addEventListener('DOMContentLoaded', async () => {
   function visionLoop(now: number): void {
     if (!isWebcamRunning) return;
 
+    const tLoop = poseDebug ? performance.now() : 0;
     const dt = (now - lastCameraFrameTime) / 1000.0;
     lastCameraFrameTime = now;
 
-    const { frame, rawLandmarks, updated } = poseTracker.detect(now);
+    const tDetect = poseDebug ? performance.now() : 0;
+    let frame: Frame | null = null;
+    let rawLandmarks: Landmark[] | null = null;
+    let updated = false;
+    if (frameGate.shouldProcess(now)) {
+      ({ frame, rawLandmarks, updated } = poseTracker.detect(now));
+      // Keep pacing in step with the measured inference cost (ignore the
+      // warm-up spike of the very first frames)
+      if (poseTracker.avgDetectMs < 500) {
+        frameGate.setCostEstimate(poseTracker.avgDetectMs);
+      }
+    }
+    const detectMs = poseDebug ? performance.now() - tDetect : 0;
 
     // Calculate Vision FPS (only frames actually processed by pose tracking)
     if (updated) {
       frameCount++;
       if (now - fpsTimer >= 1000.0) {
-        cameraFps.textContent = `${frameCount} FPS · ${poseTracker.delegate ?? 'CPU'}`;
+        const avgMs = poseTracker.avgDetectMs;
+        const hudMs = hud.avgRenderMs;
+        const timing = poseDebug
+          ? `${avgMs > 0 ? ` · pose ${avgMs.toFixed(0)}ms` : ''}${hudMs > 0 ? ` · hud ${hudMs.toFixed(0)}ms` : ''}`
+          : '';
+        cameraFps.textContent = `${frameCount} FPS · ${poseTracker.delegate ?? 'CPU'}${timing}`;
         frameCount = 0;
         fpsTimer = now;
       }
     }
 
+    let procMs = 0;
+    let uiMs = 0;
     if (frame) {
+      const tProc = poseDebug ? performance.now() : 0;
       const wasCalibrating = detector.state === DetectorState.CALIBRATING;
       const events = detector.processFrame(frame);
       if (wasCalibrating && detector.state === DetectorState.ACTIVE) {
         // Calibration finished: move on to the game canvas automatically
         goToStage('calibrationDone');
       }
+      procMs = poseDebug ? performance.now() - tProc : 0;
+      const tUi = poseDebug ? performance.now() : 0;
       updateDistanceBadge();
+      uiMs = poseDebug ? performance.now() - tUi : 0;
       for (const ev of events) {
         hud.showGestureBanner(ev);
 
@@ -658,9 +728,23 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     // Redraw the HUD only when a new camera frame arrived (or while a gesture
     // banner is fading), and never while the game canvas covers the camera.
+    let hudMs = 0;
     const hudVisible = !document.body.classList.contains(FULLSCREEN_CLASS);
     if (hudVisible && (updated || hud.needsRender)) {
+      const tHud = poseDebug ? performance.now() : 0;
       hud.render(video, lastLandmarks, detector, dt);
+      hudMs = poseDebug ? performance.now() - tHud : 0;
+    }
+
+    // Diagnostics (dev or ?debug): report frames that missed the 30 fps budget
+    if (poseDebug) {
+      const loopMs = performance.now() - tLoop;
+      if (loopMs > 35 && now - lastSlowLog > 1000) {
+        lastSlowLog = now;
+        console.info(
+          `[slow] loop ${loopMs.toFixed(0)}ms: pose ${detectMs.toFixed(0)}, proc ${procMs.toFixed(0)}, ui ${uiMs.toFixed(0)}, hud ${hudMs.toFixed(0)}`,
+        );
+      }
     }
     requestAnimationFrame(visionLoop);
   }

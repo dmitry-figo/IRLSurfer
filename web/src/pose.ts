@@ -35,42 +35,54 @@ export class PoseTracker {
   private stream: MediaStream | null = null;
   private lastVideoTime: number = -1;
   private activeDelegate: PoseDelegate | null = null;
+  private detectMsAvg = 0;
 
   /** Which delegate actually initialized: 'GPU' or 'CPU' (null until init). */
   get delegate(): PoseDelegate | null {
     return this.activeDelegate;
   }
 
+  /** Exponential moving average of one detectForVideo call, in ms. */
+  get avgDetectMs(): number {
+    return this.detectMsAvg;
+  }
+
   async init(
     wasmPath: string = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
     modelPath: string = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+    preferred: PoseDelegate = 'GPU',
   ): Promise<void> {
     const vision = await FilesetResolver.forVisionTasks(wasmPath);
-    try {
+    if (preferred === 'CPU') {
       this.landmarker = await PoseLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: modelPath,
-          delegate: 'GPU',
-        },
-        runningMode: 'VIDEO',
-        numPoses: 1,
-      });
-      this.activeDelegate = 'GPU';
-    } catch (e) {
-      console.warn('Failed GPU delegate initialization, falling back to CPU:', e);
-      this.landmarker = await PoseLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: modelPath,
-          delegate: 'CPU',
-        },
+        baseOptions: { modelAssetPath: modelPath, delegate: 'CPU' },
         runningMode: 'VIDEO',
         numPoses: 1,
       });
       this.activeDelegate = 'CPU';
+    } else {
+      try {
+        this.landmarker = await PoseLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: modelPath, delegate: 'GPU' },
+          runningMode: 'VIDEO',
+          numPoses: 1,
+        });
+        this.activeDelegate = 'GPU';
+      } catch (e) {
+        console.warn('Failed GPU delegate initialization, falling back to CPU:', e);
+        this.landmarker = await PoseLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: modelPath, delegate: 'CPU' },
+          runningMode: 'VIDEO',
+          numPoses: 1,
+        });
+        this.activeDelegate = 'CPU';
+      }
     }
-    console.info(
-      `[pose] delegate=${this.activeDelegate}, webgl=${describeGlRenderer()}`,
-    );
+    if (import.meta.env.DEV) {
+      console.info(
+        `[pose] delegate=${this.activeDelegate}, webgl=${describeGlRenderer()}`,
+      );
+    }
   }
 
   get isReady(): boolean {
@@ -138,10 +150,13 @@ export class PoseTracker {
     }
     this.lastVideoTime = this.videoElement.currentTime;
 
+    const t0 = performance.now();
     const result: PoseLandmarkerResult = this.landmarker.detectForVideo(
       this.videoElement,
       timestampMs,
     );
+    const ms = performance.now() - t0;
+    this.detectMsAvg = this.detectMsAvg === 0 ? ms : this.detectMsAvg * 0.9 + ms * 0.1;
 
     if (!result.landmarks || result.landmarks.length === 0) {
       return { frame: null, rawLandmarks: null, updated: true };
