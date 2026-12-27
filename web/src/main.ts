@@ -775,14 +775,14 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (poseDebug && frame && detector.state === DetectorState.ACTIVE && now - lastGestureLog > 250) {
       lastGestureLog = now;
       const liveDx =
-        (1.0 - frame.shoulderCenterX - detector.baseShoulderX) / detector.baseSw;
+        (1.0 - frame.shoulderCenterX - detector.baseShoulderX) / detector.scaleSw;
       const vis = (i: number): string => {
         const v = lastLandmarks?.[i]?.visibility;
         return typeof v === 'number' ? v.toFixed(2) : '--';
       };
       const valid = frame.isValid(detector.config.min_visibility) ? 1 : 0;
       console.info(
-        `[g] valid=${valid} sVis=${vis(11)}/${vis(12)} hVis=${vis(23)}/${vis(24)} lsw=${frame.shoulderWidth.toFixed(2)} dx=${liveDx.toFixed(2)} dy=${detector.lastDy.toFixed(2)} vel=${detector.lastVelY.toFixed(2)} lane=${detector.currentLane} sw=${detector.baseSw.toFixed(2)} pose=${poseTracker.avgDetectMs.toFixed(0)}`,
+        `[g] valid=${valid} sVis=${vis(11)}/${vis(12)} hVis=${vis(23)}/${vis(24)} lsw=${frame.shoulderWidth.toFixed(2)} dx=${liveDx.toFixed(2)} dy=${detector.lastDy.toFixed(2)} vel=${detector.lastVelY.toFixed(2)} lane=${detector.currentLane} sw=${detector.baseSw.toFixed(2)}/${detector.scaleSw.toFixed(2)} smRej=${poseTracker.landmarksRejected} pose=${poseTracker.avgDetectMs.toFixed(0)}`,
       );
     }
 

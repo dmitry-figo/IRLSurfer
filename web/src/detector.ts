@@ -43,6 +43,20 @@ const VELOCITY_MAX_DT = 0.1;
 const GESTURE_STRONG_FACTOR = 1.3;
 /** Fraction of the threshold the previous frame must already have covered. */
 const GESTURE_CONFIRM_FACTOR = 0.8;
+/** Fraction of the threshold within which the vertical channel re-arms. */
+const REARM_FACTOR = 0.5;
+/** Time constant of the live shoulder-width normalization (seconds). */
+const SCALE_SMOOTH_TAU = 0.5;
+/** The live width used for normalization is clamped to this range around baseSw. */
+const SCALE_MIN_FACTOR = 0.5;
+const SCALE_MAX_FACTOR = 2.0;
+/**
+ * How long a displaced but motionless person is accepted as the new neutral
+ * pose. Without this a one-off posture change (leaning, stepping closer, a
+ * nudged camera) leaves `dy` permanently above the threshold and every tiny
+ * wobble fires a gesture.
+ */
+const STILL_ABSORB_SEC = 1.2;
 
 function mean(values: number[]): number {
   return values.reduce((a, b) => a + b, 0) / values.length;
@@ -63,6 +77,22 @@ export class GestureDetector {
   // detection and would otherwise drag the tracked point around.
   baseShoulderX: number = 0.5;
   baseShoulderY: number = 0.4;
+
+  /**
+   * Smoothed live shoulder width used to normalize displacements: gestures are
+   * body-relative, so stepping towards the camera must not rescale them (the
+   * frozen `baseSw` from calibration did exactly that: a player standing 0.3
+   * wide after calibrating at 0.19 had every displacement inflated 1.6x).
+   */
+  scaleSw: number = 0.2;
+
+  /** Vertical channel arms again once the player is back near neutral. */
+  private _verticalArmed: boolean = true;
+  /** How long the vertical channel has been motionless (seconds). */
+  private _verticalQuietTime: number = 0.0;
+  /** Smoothed velocity of the anchor itself (not of dy, which the baseline moves). */
+  private _smoothedAnchorVelY: number = 0.0;
+  private _prevShoulderY: number | null = null;
 
   // Calibration accumulation
   private _calibStartTime: number | null = null;
@@ -202,6 +232,11 @@ export class GestureDetector {
     this.lastDy = 0.0;
     this.lastVelY = 0.0;
     this._smoothedVelY = 0.0;
+    this.scaleSw = this.baseSw;
+    this._verticalArmed = true;
+    this._verticalQuietTime = 0.0;
+    this._smoothedAnchorVelY = 0.0;
+    this._prevShoulderY = null;
     this._wristTouchStartTime = null;
     this._hoverboardFiredForTouch = false;
     this.lastDistanceStatus = DistanceStatus.UNKNOWN;
@@ -295,6 +330,11 @@ export class GestureDetector {
       this.lastDy = 0.0;
       this.lastVelY = 0.0;
       this._smoothedVelY = 0.0;
+      this.scaleSw = this.baseSw;
+      this._verticalArmed = true;
+      this._verticalQuietTime = 0.0;
+      this._smoothedAnchorVelY = 0.0;
+      this._prevShoulderY = null;
       this._lastTimestamp = timestamp;
       this.state = DetectorState.ACTIVE;
     }
@@ -317,19 +357,32 @@ export class GestureDetector {
     const shoulderX = 1.0 - frame.shoulderCenterX;
     const shoulderY = frame.shoulderCenterY;
 
-    // Displacements normalized by baseline shoulder width
-    const dx = (shoulderX - this.baseShoulderX) / this.baseSw;
+    const dt =
+      this._lastTimestamp !== null ? timestamp - this._lastTimestamp : 0.0;
+
+    // Body scale from the live shoulder width (smoothed, clamped so a garbage
+    // frame cannot blow the normalization up)
+    const rawSw = frame.shoulderWidth;
+    if (rawSw > 1e-4 && dt > 1e-4) {
+      const scaleDt = Math.min(dt, RECENTER_MAX_DT);
+      const scaleAlpha = 1.0 - Math.exp(-scaleDt / SCALE_SMOOTH_TAU);
+      this.scaleSw += scaleAlpha * (rawSw - this.scaleSw);
+    }
+    const swMin = this.baseSw * SCALE_MIN_FACTOR;
+    const swMax = this.baseSw * SCALE_MAX_FACTOR;
+    const norm = Math.min(Math.max(this.scaleSw, swMin), swMax);
+
+    // Displacements normalized by the current body scale
+    const dx = (shoulderX - this.baseShoulderX) / norm;
     // Upward motion: y decreases, so baseY - rawY > 0 (jump)
     // Downward motion: y increases, so baseY - rawY < 0 (duck)
-    const dy = (this.baseShoulderY - shoulderY) / this.baseSw;
+    const dy = (this.baseShoulderY - shoulderY) / norm;
     const previousDy = this.lastDy;
 
     // Vertical velocity, low-pass filtered in wall-clock time. Frame-to-frame
     // differences at the 10-30 Hz the worker actually delivers (with jittery
     // 35-115 ms inference gaps) are dominated by landmark noise: raw spikes of
     // ±10 shoulder widths/s opened the velocity gate on their own.
-    const dt =
-      this._lastTimestamp !== null ? timestamp - this._lastTimestamp : 0.0;
     const rawVelY = dt > 1e-4 ? (dy - previousDy) / dt : 0.0;
     if (dt > 1e-4) {
       const velDt = Math.min(dt, VELOCITY_MAX_DT);
@@ -337,6 +390,20 @@ export class GestureDetector {
       this._smoothedVelY += velAlpha * (rawVelY - this._smoothedVelY);
     }
     const velY = dt > 1e-4 ? this._smoothedVelY : 0.0;
+
+    // Velocity of the body itself (anchor motion), independent of the baseline
+    // so that recentering cannot switch itself off by moving dy.
+    const anchorRawVelY =
+      dt > 1e-4 && this._prevShoulderY !== null
+        ? (this._prevShoulderY - shoulderY) / dt
+        : 0.0;
+    if (dt > 1e-4) {
+      const velDt = Math.min(dt, VELOCITY_MAX_DT);
+      const velAlpha = 1.0 - Math.exp(-velDt / VELOCITY_SMOOTH_TAU);
+      this._smoothedAnchorVelY += velAlpha * (anchorRawVelY - this._smoothedAnchorVelY);
+    }
+    const anchorVelY = dt > 1e-4 ? this._smoothedAnchorVelY : 0.0;
+    this._prevShoulderY = shoulderY;
 
     this.lastDy = dy;
     this.lastVelY = velY;
@@ -350,11 +417,14 @@ export class GestureDetector {
 
     // 2. Jump detection. A strong displacement fires immediately; a marginal
     // one needs the previous frame to back it up, so a single noisy frame
-    // cannot trigger a gesture.
+    // cannot trigger a gesture. Both directions share one arming flag: while
+    // the player is still displaced the channel stays disarmed, so wobbling or
+    // dipping deeper in the same pose cannot fire again.
     const jumpConfirmed =
       dy >= this.config.jump_dy_thresh * GESTURE_STRONG_FACTOR ||
       previousDy >= this.config.jump_dy_thresh * GESTURE_CONFIRM_FACTOR;
     if (
+      this._verticalArmed &&
       dy >= this.config.jump_dy_thresh &&
       jumpConfirmed &&
       velY >= this.jumpVelThresh &&
@@ -362,9 +432,12 @@ export class GestureDetector {
     ) {
       events.push(GestureEvent.JUMP);
       this._lastJumpTime = timestamp;
+      this._verticalArmed = false;
+      this._verticalQuietTime = 0.0;
     }
     // 3. Duck detection
     else if (
+      this._verticalArmed &&
       dy <= this.config.duck_dy_thresh &&
       (dy <= this.config.duck_dy_thresh * GESTURE_STRONG_FACTOR ||
         previousDy <= this.config.duck_dy_thresh * GESTURE_CONFIRM_FACTOR) &&
@@ -373,6 +446,8 @@ export class GestureDetector {
     ) {
       events.push(GestureEvent.DUCK);
       this._lastDuckTime = timestamp;
+      this._verticalArmed = false;
+      this._verticalQuietTime = 0.0;
     }
 
     // 4. Hoverboard detection (wrists together hold)
@@ -381,25 +456,47 @@ export class GestureDetector {
       events.push(hoverboardEvent);
     }
 
-    // 5. Dynamic recenter: slow baseline drift when stationary in center lane
-    const isIdleInCenter =
+    // 5. Dynamic recenter.
+    //    Horizontal: only while standing in the centre lane, so a lane the
+    //    player deliberately holds never becomes the new centre.
+    const verticalQuiet = Math.abs(anchorVelY) < this.jumpVelThresh * 0.5;
+    if (verticalQuiet) {
+      this._verticalQuietTime += Math.max(dt, 0.0);
+    } else {
+      this._verticalQuietTime = 0.0;
+    }
+    const nearNeutral = Math.abs(dy) <= this.config.jump_dy_thresh * REARM_FACTOR;
+    // A posture that is held motionless for a while is the new neutral pose:
+    // the player leaned, stepped closer, nudged the camera. Accepting it keeps
+    // dy near zero so small wobbles do not cross the threshold.
+    const absorbed = this._verticalQuietTime >= STILL_ABSORB_SEC;
+    if (nearNeutral || absorbed) {
+      this._verticalArmed = true;
+    }
+
+    const idleInCenter =
       this.currentLane === 0 &&
       Math.abs(dx) < this.config.exit_lane_thresh &&
-      Math.abs(dy) < this.config.jump_dy_thresh * 0.5 &&
-      Math.abs(velY) < this.config.jump_vel_thresh * 0.5;
+      verticalQuiet;
 
-    if (isIdleInCenter) {
-      // Recentering is defined per wall-clock time, not per frame: the
-      // configured alpha was tuned for a 30 fps camera, so a throttled or
-      // jittery stream must not slow the baseline drift down (or a burst of
-      // frames must not speed it up). Long gaps are clamped.
-      const clampedDt = Math.min(Math.max(dt, 0.0), RECENTER_MAX_DT);
-      const alpha =
-        1.0 - Math.pow(1.0 - this.config.recenter_alpha, clampedDt * RECENTER_REFERENCE_FPS);
-      this.baseShoulderX = (1.0 - alpha) * this.baseShoulderX + alpha * shoulderX;
+    // Recentering is defined per wall-clock time, not per frame: the
+    // configured alpha was tuned for a 30 fps camera, so a throttled or
+    // jittery stream must not slow the baseline drift down (or a burst of
+    // frames must not speed it up). Long gaps are clamped.
+    const clampedDt = Math.min(Math.max(dt, 0.0), RECENTER_MAX_DT);
+    const alpha =
+      1.0 - Math.pow(1.0 - this.config.recenter_alpha, clampedDt * RECENTER_REFERENCE_FPS);
+
+    // Vertical: no lane requirement — a player standing slightly off-centre
+    // still has a drifting neutral pose, and freezing the baseline there was
+    // what kept dy parked at 0.6-0.9 for seconds.
+    if (verticalQuiet && (nearNeutral || absorbed)) {
       this.baseShoulderY = (1.0 - alpha) * this.baseShoulderY + alpha * shoulderY;
-      this.baseX = (1.0 - alpha) * this.baseX + alpha * torsoX;
       this.baseY = (1.0 - alpha) * this.baseY + alpha * torsoY;
+    }
+    if (idleInCenter && nearNeutral) {
+      this.baseShoulderX = (1.0 - alpha) * this.baseShoulderX + alpha * shoulderX;
+      this.baseX = (1.0 - alpha) * this.baseX + alpha * torsoX;
     }
 
     return events;

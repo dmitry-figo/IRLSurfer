@@ -9,6 +9,7 @@ import {
   PoseLandmarkerResult,
 } from '@mediapipe/tasks-vision';
 import { Frame, Landmark } from './landmarks';
+import { LandmarkSmoother } from './landmarkFilter';
 import { t } from './i18n';
 import type { PoseWorkerRequest, PoseWorkerResponse } from './poseWorker';
 
@@ -57,6 +58,14 @@ export class PoseTracker {
   private initParams: { wasmPath: string; modelPath: string; preferred: PoseDelegate } | null = null;
   private workerInitDone = false;
   private workerGlRenderer = '';
+
+  /** Temporal filter applied to every pose before it reaches the detector. */
+  private readonly smoother = new LandmarkSmoother();
+
+  /** Frames rejected as implausible by the pose filter (diagnostics). */
+  get landmarksRejected(): number {
+    return this.smoother.rejected;
+  }
 
   /** Which delegate actually initialized: 'GPU' or 'CPU' (null until init). */
   get delegate(): PoseDelegate | null {
@@ -292,6 +301,7 @@ export class PoseTracker {
     this.capturing = false;
     this.pendingResult = null;
     this.lastVideoTime = -1;
+    this.smoother.reset();
     if (this.stream) {
       for (const track of this.stream.getTracks()) {
         track.stop();
@@ -361,10 +371,15 @@ export class PoseTracker {
     }
     this.pendingResult = null;
     if (!pending.landmarks) {
+      this.smoother.reset();
       return { frame: null, rawLandmarks: null, updated: true };
     }
-    const frame = Frame.fromMediaPipe(pending.landmarks, pending.timestampMs / 1000.0);
-    return { frame, rawLandmarks: pending.landmarks, updated: true };
+    const smoothed = this.smoother.push(pending.landmarks, pending.timestampMs);
+    if (!smoothed) {
+      return { frame: null, rawLandmarks: null, updated: true };
+    }
+    const frame = Frame.fromMediaPipe(smoothed, pending.timestampMs / 1000.0);
+    return { frame, rawLandmarks: smoothed, updated: true };
   }
 
   private detectSync(timestampMs: number): {
@@ -394,7 +409,11 @@ export class PoseTracker {
     }
 
     const landmarks = result.landmarks[0];
-    const frame = Frame.fromMediaPipe(landmarks, timestampMs / 1000.0);
-    return { frame, rawLandmarks: landmarks, updated: true };
+    const smoothed = this.smoother.push(landmarks, timestampMs);
+    if (!smoothed) {
+      return { frame: null, rawLandmarks: null, updated: true };
+    }
+    const frame = Frame.fromMediaPipe(smoothed, timestampMs / 1000.0);
+    return { frame, rawLandmarks: smoothed, updated: true };
   }
 }

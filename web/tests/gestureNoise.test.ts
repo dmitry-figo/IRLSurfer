@@ -142,3 +142,64 @@ describe('single-frame noise rejection', () => {
     expect(back).not.toContain(GestureEvent.JUMP);
   });
 });
+
+describe('gesture arming and baseline', () => {
+  it('fires a duck once per excursion and re-arms only after neutral', () => {
+    const detector = new GestureDetector();
+    let t = calibrate(detector);
+    const events: GestureEvent[] = [];
+
+    // duck: dy = -0.33 -> fires
+    events.push(...detector.processFrame(bodyFrame(t, { y: 0.4 + 0.1 })));
+    t += STEP;
+    // stay down for 0.8 s (still inside the displaced zone)
+    for (let i = 0; i < 11; i++) {
+      events.push(...detector.processFrame(bodyFrame(t, { y: 0.4 + 0.085 })));
+      t += STEP;
+    }
+    // an extra dip while still down must not re-fire
+    events.push(...detector.processFrame(bodyFrame(t, { y: 0.4 + 0.11 })));
+    t += STEP;
+    expect(events.filter((e) => e === GestureEvent.DUCK)).toHaveLength(1);
+
+    // stand back up -> neutral -> re-armed
+    for (let i = 0; i < 3; i++) {
+      events.push(...detector.processFrame(bodyFrame(t, { y: 0.4 })));
+      t += STEP;
+    }
+    events.push(...detector.processFrame(bodyFrame(t, { y: 0.4 + 0.1 })));
+    expect(events.filter((e) => e === GestureEvent.DUCK)).toHaveLength(2);
+  });
+
+  it('absorbs a long-standing posture offset instead of firing on it', () => {
+    const detector = new GestureDetector();
+    let t = calibrate(detector);
+    const events: GestureEvent[] = [];
+    // person stands 0.10 raw higher than at calibration and stays still
+    for (let i = 0; i < 60; i++) {
+      events.push(...detector.processFrame(bodyFrame(t, { y: 0.4 - 0.1 })));
+      t += STEP;
+    }
+    expect(events.filter((e) => e === GestureEvent.JUMP).length).toBeLessThanOrEqual(1);
+    expect(events).not.toContain(GestureEvent.DUCK);
+    expect(Math.abs(detector.lastDy)).toBeLessThan(0.1);
+  });
+
+  it('normalizes displacement by the live shoulder width, not the frozen baseline', () => {
+    const detector = new GestureDetector();
+    let t = calibrate(detector); // sw = 0.30
+
+    // person steps closer to the camera: shoulders now 0.50 wide
+    for (let i = 0; i < 25; i++) {
+      detector.processFrame(bodyFrame(t, { sw: 0.5 }));
+      t += STEP;
+    }
+    // 0.10 raw rise is only 0.10/0.50 = 0.20 of a shoulder width -> no JUMP
+    const small = detector.processFrame(bodyFrame(t, { y: 0.4 - 0.1, sw: 0.5 }));
+    expect(small).not.toContain(GestureEvent.JUMP);
+
+    // ...while 0.15 raw (= 0.30 shoulder widths) is a real jump
+    const real = detector.processFrame(bodyFrame(t + STEP, { y: 0.4 - 0.15, sw: 0.5 }));
+    expect(real).toContain(GestureEvent.JUMP);
+  });
+});
