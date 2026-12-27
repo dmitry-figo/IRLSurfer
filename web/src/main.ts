@@ -7,9 +7,10 @@
 import { GestureDetector, DetectorState, DistanceStatus, GestureEvent } from './detector';
 import { GameRunner } from './game';
 import { CameraHUD } from './hud';
-import { PoseTracker, PoseDelegate } from './pose';
+import { PoseTracker } from './pose';
 import { FrameGate } from './frameGate';
-import { Landmark, Frame } from './landmarks';
+import { preferredDelegate, rememberDelegate, workerDelegateOrder } from './posePrefs';
+import { Landmark } from './landmarks';
 import { getLang, toggleLang, t } from './i18n';
 import { applyTranslations } from './i18n-dom';
 import {
@@ -501,6 +502,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   let frameCount = 0;
   let fpsTimer = performance.now();
   let lastSlowLog = 0;
+  let lastGestureLog = 0;
   const frameGate = new FrameGate();
 
   // Mode switching
@@ -602,28 +604,21 @@ window.addEventListener('DOMContentLoaded', async () => {
     refreshLanguage();
   });
 
-  // Pose delegate preference: ?delegate=cpu|gpu overrides the remembered choice
-  const POSE_DELEGATE_KEY = 'irlsurfer_pose_delegate';
-  function preferredPoseDelegate(): PoseDelegate {
+  // Pose delegate preference: ?delegate=cpu|gpu overrides the remembered choice;
+  // a CPU fallback is never remembered (see src/posePrefs.ts)
+  function safeStorage(): Storage | null {
     try {
-      const q = new URLSearchParams(window.location.search).get('delegate');
-      if (q === 'cpu') return 'CPU';
-      if (q === 'gpu') return 'GPU';
-      const stored = localStorage.getItem(POSE_DELEGATE_KEY);
-      if (stored === 'cpu') return 'CPU';
-      if (stored === 'gpu') return 'GPU';
+      return window.localStorage;
     } catch {
-      // ignore storage/URL failures
+      return null;
     }
-    return 'GPU';
   }
-  function rememberPoseDelegate(d: PoseDelegate | null): void {
-    if (!d) return;
-    try {
-      localStorage.setItem(POSE_DELEGATE_KEY, d.toLowerCase());
-    } catch {
-      // ignore
-    }
+  function preferredPoseDelegate(): 'GPU' | 'CPU' {
+    return preferredDelegate(window.location.search, safeStorage());
+  }
+  function rememberPoseDelegate(): void {
+    const d = poseTracker.delegate;
+    if (d) rememberDelegate(d, safeStorage());
   }
 
   // Camera tracking loop
@@ -633,8 +628,13 @@ window.addEventListener('DOMContentLoaded', async () => {
       cameraPrompt.classList.remove('hidden');
 
       if (!poseTracker.isReady) {
-        await poseTracker.init(undefined, undefined, preferredPoseDelegate());
-        rememberPoseDelegate(poseTracker.delegate);
+        await poseTracker.init(
+          undefined,
+          undefined,
+          preferredPoseDelegate(),
+          workerDelegateOrder(window.location.search),
+        );
+        rememberPoseDelegate();
       }
 
       cameraPrompt.innerHTML = `<p>${t('cam.requesting')}</p>`;
@@ -645,7 +645,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       cameraFps.textContent = `0 FPS · ${poseTracker.delegate ?? 'CPU'}`;
       if (poseDebug) {
         console.info(
-          `[cam] video=${video.videoWidth}x${video.videoHeight}, hud=${hudCanvas.width}x${hudCanvas.height}, delegate=${poseTracker.delegate}`,
+          `[cam] video=${video.videoWidth}x${video.videoHeight}, hud=${hudCanvas.width}x${hudCanvas.height}, delegate=${poseTracker.delegate}, worker=${poseTracker.usesWorker}`,
         );
       }
       detector.recalibrate();
@@ -696,16 +696,15 @@ window.addEventListener('DOMContentLoaded', async () => {
     lastCameraFrameTime = now;
 
     const tDetect = poseDebug ? performance.now() : 0;
-    let frame: Frame | null = null;
-    let rawLandmarks: Landmark[] | null = null;
-    let updated = false;
-    if (frameGate.shouldProcess(now)) {
-      ({ frame, rawLandmarks, updated } = poseTracker.detect(now));
-      // Keep pacing in step with the measured inference cost (ignore the
-      // warm-up spike of the very first frames)
-      if (poseTracker.avgDetectMs < 500) {
-        frameGate.setCostEstimate(poseTracker.avgDetectMs);
-      }
+    // Every new camera frame is processed by the pose tracker. Dropping pose
+    // frames to save time is a false economy: gesture detection (jump/duck
+    // velocity, lane steps) needs a steady sample stream, so pacing is only
+    // applied to the cosmetic HUD redraw below.
+    const { frame, rawLandmarks, updated } = poseTracker.detect(now);
+    // Keep HUD pacing in step with the measured inference cost (ignore the
+    // warm-up spike of the very first frames)
+    if (poseTracker.avgDetectMs < 500) {
+      frameGate.setCostEstimate(poseTracker.avgDetectMs);
     }
     const detectMs = poseDebug ? performance.now() - tDetect : 0;
 
@@ -740,6 +739,12 @@ window.addEventListener('DOMContentLoaded', async () => {
       uiMs = poseDebug ? performance.now() - tUi : 0;
       for (const ev of events) {
         hud.showGestureBanner(ev);
+        if (poseDebug) {
+          const evDx = (1.0 - frame.centerX - detector.baseX) / detector.baseSw;
+          console.info(
+            `[ev] ${ev} dx=${evDx.toFixed(2)} dy=${detector.lastDy.toFixed(2)} vel=${detector.lastVelY.toFixed(2)} lane=${detector.currentLane} t=${frame.timestamp.toFixed(2)}`,
+          );
+        }
 
         switch (ev) {
           case GestureEvent.LANE_LEFT:
@@ -765,11 +770,26 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     if (updated) lastLandmarks = rawLandmarks;
 
+    // Gesture telemetry for tuning on a real body (?debug=1 / dev only)
+    if (poseDebug && frame && detector.state === DetectorState.ACTIVE && now - lastGestureLog > 250) {
+      lastGestureLog = now;
+      const liveDx = (1.0 - frame.centerX - detector.baseX) / detector.baseSw;
+      const vis = (i: number): string => {
+        const v = lastLandmarks?.[i]?.visibility;
+        return typeof v === 'number' ? v.toFixed(2) : '--';
+      };
+      const valid = frame.isValid(detector.config.min_visibility) ? 1 : 0;
+      console.info(
+        `[g] valid=${valid} sVis=${vis(11)}/${vis(12)} hVis=${vis(23)}/${vis(24)} lsw=${frame.shoulderWidth.toFixed(2)} dx=${liveDx.toFixed(2)} dy=${detector.lastDy.toFixed(2)} vel=${detector.lastVelY.toFixed(2)} lane=${detector.currentLane} sw=${detector.baseSw.toFixed(2)} pose=${poseTracker.avgDetectMs.toFixed(0)}`,
+      );
+    }
+
     // Redraw the HUD only when a new camera frame arrived (or while a gesture
-    // banner is fading), and never while the game canvas covers the camera.
+    // banner is fading), never while the game canvas covers the camera, and at
+    // a pace capped by the inference cost so the HUD never steals pose time.
     let hudMs = 0;
     const hudVisible = !document.body.classList.contains(FULLSCREEN_CLASS);
-    if (hudVisible && (updated || hud.needsRender)) {
+    if (hudVisible && (updated || hud.needsRender) && frameGate.shouldProcess(now)) {
       const tHud = poseDebug ? performance.now() : 0;
       hud.render(video, lastLandmarks, detector, dt);
       hudMs = poseDebug ? performance.now() - tHud : 0;

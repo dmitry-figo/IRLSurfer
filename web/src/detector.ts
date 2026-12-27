@@ -27,6 +27,11 @@ export enum DetectorState {
   PAUSED = 'PAUSED',
 }
 
+/** Frame rate `recenter_alpha` was tuned for; baseline drift is scaled from it. */
+const RECENTER_REFERENCE_FPS = 30.0;
+/** Upper bound on the dt used for recentering so one stale frame cannot jump the baseline. */
+const RECENTER_MAX_DT = 0.1;
+
 export class GestureDetector {
   readonly config: GestureConfig;
   state: DetectorState = DetectorState.CALIBRATING;
@@ -318,7 +323,13 @@ export class GestureDetector {
       Math.abs(velY) < this.config.jump_vel_thresh * 0.5;
 
     if (isIdleInCenter) {
-      const alpha = this.config.recenter_alpha;
+      // Recentering is defined per wall-clock time, not per frame: the
+      // configured alpha was tuned for a 30 fps camera, so a throttled or
+      // jittery stream must not slow the baseline drift down (or a burst of
+      // frames must not speed it up). Long gaps are clamped.
+      const clampedDt = Math.min(Math.max(dt, 0.0), RECENTER_MAX_DT);
+      const alpha =
+        1.0 - Math.pow(1.0 - this.config.recenter_alpha, clampedDt * RECENTER_REFERENCE_FPS);
       this.baseX = (1.0 - alpha) * this.baseX + alpha * mirroredX;
       this.baseY = (1.0 - alpha) * this.baseY + alpha * rawY;
     }

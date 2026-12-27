@@ -10,8 +10,18 @@ import {
 } from '@mediapipe/tasks-vision';
 import { Frame, Landmark } from './landmarks';
 import { t } from './i18n';
+import type { PoseWorkerRequest, PoseWorkerResponse } from './poseWorker';
 
 export type PoseDelegate = 'GPU' | 'CPU';
+
+const DEFAULT_WASM_PATH =
+  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+const DEFAULT_MODEL_PATH =
+  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+/** How long to wait for the worker to load wasm + model before falling back. */
+const WORKER_INIT_TIMEOUT_MS = 25000;
+/** Worker frame errors tolerated before giving up on the worker. */
+const WORKER_MAX_FRAME_ERRORS = 3;
 
 /** Reports the real WebGL renderer so a software fallback is easy to spot. */
 function describeGlRenderer(): string {
@@ -37,9 +47,30 @@ export class PoseTracker {
   private activeDelegate: PoseDelegate | null = null;
   private detectMsAvg = 0;
 
+  // Worker offload state
+  private worker: Worker | null = null;
+  private workerReady = false;
+  private workerInFlight = false;
+  private capturing = false;
+  private workerFrameErrors = 0;
+  private pendingResult: { landmarks: Landmark[] | null; timestampMs: number } | null = null;
+  private initParams: { wasmPath: string; modelPath: string; preferred: PoseDelegate } | null = null;
+  private workerInitDone = false;
+  private workerGlRenderer = '';
+
   /** Which delegate actually initialized: 'GPU' or 'CPU' (null until init). */
   get delegate(): PoseDelegate | null {
     return this.activeDelegate;
+  }
+
+  /** Whether inference runs off the main thread (diagnostics / tests). */
+  get usesWorker(): boolean {
+    return this.workerReady;
+  }
+
+  /** WebGL renderer string reported by the worker's own GL context. */
+  get workerGl(): string {
+    return this.workerGlRenderer;
   }
 
   /** Exponential moving average of one detectForVideo call, in ms. */
@@ -48,9 +79,146 @@ export class PoseTracker {
   }
 
   async init(
-    wasmPath: string = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm',
-    modelPath: string = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+    wasmPath: string = DEFAULT_WASM_PATH,
+    modelPath: string = DEFAULT_MODEL_PATH,
     preferred: PoseDelegate = 'GPU',
+    workerDelegates: PoseDelegate[] = [preferred],
+  ): Promise<void> {
+    this.initParams = { wasmPath, modelPath, preferred };
+
+    // Preferred path: run inference in a worker so the game loop never stalls
+    const workerOk = await this.initWorker(wasmPath, modelPath, workerDelegates);
+    if (workerOk) {
+      if (import.meta.env.DEV) {
+        console.info(
+          `[pose] delegate=${this.activeDelegate}, worker=true, webgl=${this.workerGl}`,
+        );
+      }
+      return;
+    }
+
+    await this.initMainThread(wasmPath, modelPath, preferred);
+    if (import.meta.env.DEV) {
+      console.info(
+        `[pose] delegate=${this.activeDelegate}, worker=false, webgl=${describeGlRenderer()}`,
+      );
+    }
+  }
+
+  /**
+   * Start the classic worker hosting MediaPipe. Resolves false on any failure
+   * (or timeout) so the caller can fall back to main-thread inference.
+   */
+  private initWorker(
+    wasmPath: string,
+    modelPath: string,
+    delegates: PoseDelegate[],
+  ): Promise<boolean> {
+    if (typeof Worker === 'undefined') return Promise.resolve(false);
+
+    let worker: Worker;
+    try {
+      // Module worker: Vite serves workers as ES modules in dev, and the
+      // worker itself shims MediaPipe's `importScripts` (see poseWorker.ts)
+      worker = new Worker(new URL('./poseWorker.ts', import.meta.url), {
+        type: 'module',
+      });
+    } catch {
+      return Promise.resolve(false);
+    }
+
+    return new Promise<boolean>((resolve) => {
+      this.workerInitDone = false;
+      const finish = (ok: boolean) => {
+        if (this.workerInitDone) return;
+        this.workerInitDone = true;
+        clearTimeout(timer);
+        if (!ok) {
+          worker.onmessage = null;
+          worker.onerror = null;
+          worker.terminate();
+          if (this.worker === worker) this.worker = null;
+          this.workerReady = false;
+        }
+        resolve(ok);
+      };
+      const timer = setTimeout(() => finish(false), WORKER_INIT_TIMEOUT_MS);
+
+      worker.onmessage = (event: MessageEvent<PoseWorkerResponse>) => {
+        const msg = event.data;
+        if (msg.type === 'ready') {
+          this.worker = worker;
+          this.workerReady = true;
+          this.activeDelegate = msg.delegate;
+          this.workerGlRenderer = msg.gl;
+          finish(true);
+          return;
+        }
+        if (msg.type === 'result') {
+          this.workerInFlight = false;
+          this.pendingResult = { landmarks: msg.landmarks, timestampMs: msg.timestampMs };
+          if (msg.ms > 0) {
+            this.detectMsAvg =
+              this.detectMsAvg === 0 ? msg.ms : this.detectMsAvg * 0.9 + msg.ms * 0.1;
+          }
+          return;
+        }
+        if (msg.type === 'error') {
+          if (msg.stage === 'init') {
+            console.warn('Pose worker failed to initialize:', msg.message);
+            finish(false);
+            return;
+          }
+          console.warn('Pose worker frame error:', msg.message);
+          this.workerInFlight = false;
+          this.workerFrameErrors++;
+          if (this.workerFrameErrors >= WORKER_MAX_FRAME_ERRORS) {
+            this.dropWorkerAndFallBack();
+          }
+        }
+      };
+      worker.onerror = (event: ErrorEvent) => {
+        console.warn('Pose worker error:', event.message);
+        if (!this.workerInitDone) {
+          finish(false);
+        } else {
+          this.dropWorkerAndFallBack();
+        }
+      };
+
+      const request: PoseWorkerRequest = {
+        type: 'init',
+        wasmPath,
+        modelPath,
+        delegates,
+      };
+      worker.postMessage(request);
+    });
+  }
+
+  /** Worker died mid-session: tear it down and continue on the main thread. */
+  private dropWorkerAndFallBack(): void {
+    if (this.worker) {
+      this.worker.onmessage = null;
+      this.worker.onerror = null;
+      this.worker.terminate();
+    }
+    this.worker = null;
+    this.workerReady = false;
+    this.workerInFlight = false;
+    this.capturing = false;
+    this.pendingResult = null;
+    const params = this.initParams;
+    if (!params || this.landmarker) return;
+    this.initMainThread(params.wasmPath, params.modelPath, params.preferred).catch(
+      (err: unknown) => console.warn('Main-thread pose fallback failed:', err),
+    );
+  }
+
+  private async initMainThread(
+    wasmPath: string,
+    modelPath: string,
+    preferred: PoseDelegate,
   ): Promise<void> {
     const vision = await FilesetResolver.forVisionTasks(wasmPath);
     if (preferred === 'CPU') {
@@ -78,15 +246,10 @@ export class PoseTracker {
         this.activeDelegate = 'CPU';
       }
     }
-    if (import.meta.env.DEV) {
-      console.info(
-        `[pose] delegate=${this.activeDelegate}, webgl=${describeGlRenderer()}`,
-      );
-    }
   }
 
   get isReady(): boolean {
-    return this.landmarker !== null;
+    return this.landmarker !== null || this.workerReady;
   }
 
   async startWebcam(video: HTMLVideoElement): Promise<void> {
@@ -125,6 +288,10 @@ export class PoseTracker {
   }
 
   stopWebcam(): void {
+    this.workerInFlight = false;
+    this.capturing = false;
+    this.pendingResult = null;
+    this.lastVideoTime = -1;
     if (this.stream) {
       for (const track of this.stream.getTracks()) {
         track.stop();
@@ -137,6 +304,70 @@ export class PoseTracker {
   }
 
   detect(timestampMs: number): {
+    frame: Frame | null;
+    rawLandmarks: Landmark[] | null;
+    updated: boolean;
+  } {
+    if (this.workerReady && this.videoElement) {
+      return this.detectViaWorker(timestampMs);
+    }
+    return this.detectSync(timestampMs);
+  }
+
+  /**
+   * Worker path: submit the newest camera frame when the worker is idle and
+   * consume whatever result finished, so the call itself never blocks.
+   */
+  private detectViaWorker(timestampMs: number): {
+    frame: Frame | null;
+    rawLandmarks: Landmark[] | null;
+    updated: boolean;
+  } {
+    const video = this.videoElement;
+    if (
+      video &&
+      !this.workerInFlight &&
+      !this.capturing &&
+      video.readyState >= 2 &&
+      video.currentTime !== this.lastVideoTime
+    ) {
+      this.lastVideoTime = video.currentTime;
+      this.capturing = true;
+      const submitTimestamp = timestampMs;
+      createImageBitmap(video)
+        .then((bitmap) => {
+          this.capturing = false;
+          const worker = this.worker;
+          if (!worker || !this.workerReady) {
+            bitmap.close();
+            return;
+          }
+          this.workerInFlight = true;
+          const request: PoseWorkerRequest = {
+            type: 'frame',
+            bitmap,
+            timestampMs: submitTimestamp,
+          };
+          worker.postMessage(request, [bitmap]);
+        })
+        .catch(() => {
+          this.capturing = false;
+        });
+    }
+
+    const pending = this.pendingResult;
+    if (!pending) {
+      return { frame: null, rawLandmarks: null, updated: false };
+    }
+    this.pendingResult = null;
+    if (!pending.landmarks) {
+      return { frame: null, rawLandmarks: null, updated: true };
+    }
+    const frame = Frame.fromMediaPipe(pending.landmarks, pending.timestampMs / 1000.0);
+    return { frame, rawLandmarks: pending.landmarks, updated: true };
+  }
+
+  private detectSync(timestampMs: number): {
     frame: Frame | null;
     rawLandmarks: Landmark[] | null;
     updated: boolean;

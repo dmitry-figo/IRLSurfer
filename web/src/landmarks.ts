@@ -9,6 +9,25 @@ export interface Landmark {
   visibility?: number;
 }
 
+/**
+ * Visibility-weighted average of `[value, visibility]` pairs.
+ * Missing visibility counts as fully visible; non-positive weight total falls
+ * back to the plain unweighted mean so a totally unseen frame stays finite.
+ */
+function weightedCenter(points: Array<[number, number | undefined]>): number {
+  let sum = 0;
+  let weight = 0;
+  for (const [value, visibility] of points) {
+    const w = Math.max(0, Math.min(1, visibility ?? 1.0));
+    sum += value * w;
+    weight += w;
+  }
+  if (weight <= 1e-6) {
+    return points.reduce((acc, [value]) => acc + value, 0) / points.length;
+  }
+  return sum / weight;
+}
+
 export interface LandmarkDict {
   x: number;
   y: number;
@@ -68,41 +87,49 @@ export class Frame {
   }
 
   /**
-   * Average x coordinate of shoulders and hips.
+   * Horizontal body center: visibility-weighted midpoint of shoulders and hips.
+   *
+   * Shoulders are the most reliably detected landmarks of the lite model; the
+   * hips often fall below the visibility threshold (dark clothes, desk-height
+   * camera, frame cropping) and used to poison the center with garbage. With
+   * every point visible this is the plain torso average; as the hips fade out
+   * their weight (clamped visibility) drops and the center slides smoothly onto
+   * the shoulder midpoint instead of jumping.
    */
   get centerX(): number {
-    return (
-      (this.leftShoulder.x +
-        this.rightShoulder.x +
-        this.leftHip.x +
-        this.rightHip.x) /
-      4.0
-    );
+    return weightedCenter([
+      [this.leftShoulder.x, this.leftShoulder.visibility],
+      [this.rightShoulder.x, this.rightShoulder.visibility],
+      [this.leftHip.x, this.leftHip.visibility],
+      [this.rightHip.x, this.rightHip.visibility],
+    ]);
   }
 
   /**
-   * Average y coordinate of shoulders and hips.
+   * Vertical body center: visibility-weighted midpoint of shoulders and hips.
+   *
+   * Calibration stores the baseline of this same value, so the constant
+   * shoulder-to-torso offset cancels out. During a crouch the shoulders drop
+   * more than the hips, which only makes ducks easier to spot.
    */
   get centerY(): number {
-    return (
-      (this.leftShoulder.y +
-        this.rightShoulder.y +
-        this.leftHip.y +
-        this.rightHip.y) /
-      4.0
-    );
+    return weightedCenter([
+      [this.leftShoulder.y, this.leftShoulder.visibility],
+      [this.rightShoulder.y, this.rightShoulder.visibility],
+      [this.leftHip.y, this.leftHip.visibility],
+      [this.rightHip.y, this.rightHip.visibility],
+    ]);
   }
 
   /**
    * Check if essential torso landmarks meet visibility threshold and geometry is valid.
+   *
+   * Only the shoulders are required: they carry the whole gesture geometry
+   * (center + width). Requiring visible hips silently dropped seconds of
+   * perfectly usable frames.
    */
   isValid(minVisibility = 0.5): boolean {
-    const coreLandmarks = [
-      this.leftShoulder,
-      this.rightShoulder,
-      this.leftHip,
-      this.rightHip,
-    ];
+    const coreLandmarks = [this.leftShoulder, this.rightShoulder];
     return (
       coreLandmarks.every((lm) => (lm.visibility ?? 1.0) >= minVisibility) &&
       this.shoulderWidth > 1e-4
