@@ -49,22 +49,25 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
     ru: 'При запуске сразу открывает панель камеры на весь экран, затем после калибровки — игру. Состояние запоминается.',
     en: 'On launch, opens the camera panel full screen, then the game after calibration. The choice is remembered.',
   },
-  'settings.christmasSkin': {
-    ru: 'Новогодний скин',
-    en: 'Christmas skin',
+  'settings.skin': {
+    ru: 'Скин',
+    en: 'Skin',
   },
-  'settings.christmasSkinHint': {
-    ru: 'Санта на сноуборде, заснеженные леса и рождественский городок вдали. Состояние запоминается.',
-    en: 'Santa on a snowboard, snowy forests and a Christmas town in the distance. The choice is remembered.',
+  'settings.skinHint': {
+    ru: 'Калифорнийский пляж, католическое Рождество или русский Новый год. Выбор запоминается.',
+    en: 'California beach, Catholic Christmas or Russian New Year. The choice is remembered.',
   },
+  'skin.classic': { ru: 'Калифорния', en: 'California' },
+  'skin.christmas': { ru: 'Рождество', en: 'Christmas' },
+  'skin.newyear': { ru: 'Новый год', en: 'New Year' },
   'dock.skin': { ru: 'Скин', en: 'Skin' },
   'dock.skinTitle': {
-    ru: 'Переключить скин: Новый год / Пляж',
-    en: 'Toggle skin: Christmas / Beach',
+    ru: 'Переключить скин: Пляж / Рождество / Новый год',
+    en: 'Toggle skin: Beach / Christmas / New Year',
   },
   'dock.skinAria': {
-    ru: 'Переключить скин (Новый год / Пляж)',
-    en: 'Toggle skin (Christmas / Beach)',
+    ru: 'Переключить скин (Пляж / Рождество / Новый год)',
+    en: 'Toggle skin (Beach / Christmas / New Year)',
   },
 
   // --- Command dock -------------------------------------------------------

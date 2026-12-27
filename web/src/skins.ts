@@ -1,17 +1,17 @@
 /**
- * Game visual skins (classic beach vs. Christmas winter).
- * Pure logic, no DOM: persisted choice + toggle, unit-testable in Node.
+ * Game visual skins: California beach, Catholic Christmas and Russian New Year.
+ * Pure logic, no DOM: persisted choice + cycling, unit-testable in Node.
  */
 
 import { StorageLike } from './startupFlow';
 
-export type Skin = 'classic' | 'christmas';
+export type Skin = 'classic' | 'christmas' | 'newyear';
 
 export const SKIN_KEY = 'irlsurfer_skin';
-export const ALL_SKINS: Skin[] = ['classic', 'christmas'];
+export const ALL_SKINS: Skin[] = ['classic', 'christmas', 'newyear'];
 
 export function isSkin(value: unknown): value is Skin {
-  return value === 'classic' || value === 'christmas';
+  return value === 'classic' || value === 'christmas' || value === 'newyear';
 }
 
 function safeLocalStorage(): StorageLike | null {
@@ -45,6 +45,15 @@ export function saveSkin(skin: Skin, storage?: StorageLike | null): void {
   }
 }
 
+/** Cycles classic → christmas → newyear → classic. */
 export function nextSkin(skin: Skin): Skin {
-  return skin === 'classic' ? 'christmas' : 'classic';
+  const index = ALL_SKINS.indexOf(skin);
+  return ALL_SKINS[(index + 1) % ALL_SKINS.length];
+}
+
+/** Badge emoji shown on the skin toggle button. */
+export function skinIcon(skin: Skin): string {
+  if (skin === 'christmas') return '🎄';
+  if (skin === 'newyear') return '🎆';
+  return '🏖️';
 }

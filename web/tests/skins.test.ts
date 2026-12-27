@@ -6,6 +6,7 @@ import {
   loadSkin,
   nextSkin,
   saveSkin,
+  skinIcon,
 } from '../src/skins';
 import { StorageLike } from '../src/startupFlow';
 
@@ -57,13 +58,28 @@ describe('Skins', () => {
     expect(loadSkin(store)).toBe('classic');
   });
 
-  it('toggles between classic and christmas', () => {
+  it('cycles classic -> christmas -> newyear -> classic', () => {
     expect(nextSkin('classic')).toBe('christmas');
-    expect(nextSkin('christmas')).toBe('classic');
+    expect(nextSkin('christmas')).toBe('newyear');
+    expect(nextSkin('newyear')).toBe('classic');
+  });
+
+  it('loads and persists the Russian New Year skin', () => {
+    expect(loadSkin(memoryStorage({ [SKIN_KEY]: 'newyear' }))).toBe('newyear');
+    const store = memoryStorage();
+    saveSkin('newyear', store);
+    expect(store.data[SKIN_KEY]).toBe('newyear');
+    expect(loadSkin(store)).toBe('newyear');
+  });
+
+  it('maps each skin to its badge emoji', () => {
+    expect(skinIcon('classic')).toBe('🏖️');
+    expect(skinIcon('christmas')).toBe('🎄');
+    expect(skinIcon('newyear')).toBe('🎆');
   });
 
   it('validates skin ids', () => {
-    const valid: Skin[] = ['classic', 'christmas'];
+    const valid: Skin[] = ['classic', 'christmas', 'newyear'];
     expect(valid.every(isSkin)).toBe(true);
     expect(isSkin('summer')).toBe(false);
     expect(isSkin(null)).toBe(false);

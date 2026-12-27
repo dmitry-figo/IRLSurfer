@@ -29,7 +29,7 @@ export interface WinterPlayer {
   isDucking: boolean;
 }
 
-function roundedRect(
+export function roundedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,

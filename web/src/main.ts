@@ -20,7 +20,7 @@ import {
   nextStage,
   saveAutoFullscreen,
 } from './startupFlow';
-import { Skin, loadSkin, nextSkin, saveSkin } from './skins';
+import { Skin, isSkin, loadSkin, nextSkin, saveSkin, skinIcon as skinEmoji } from './skins';
 
 // Apply the localized UI as early as possible: the module script is deferred,
 // so the DOM is already parsed and Russian (default) is painted first.
@@ -69,36 +69,46 @@ window.addEventListener('DOMContentLoaded', async () => {
   ) as HTMLButtonElement | null;
   const btnToggleSkin = document.getElementById('btnToggleSkin') as HTMLButtonElement | null;
   const skinIcon = document.getElementById('skinIcon') as HTMLSpanElement | null;
-  const toggleChristmasSkin = document.getElementById(
-    'toggleChristmasSkin',
-  ) as HTMLButtonElement | null;
+  const skinSelector = document.getElementById('skinSelector') as HTMLElement | null;
   const btnLang = document.getElementById('btnLang') as HTMLButtonElement | null;
 
   // Initialize Game Runner (started only when the game stage is reached)
   const game = new GameRunner(gameCanvas);
 
-  // Visual skin: classic beach or Christmas winter (persisted in localStorage)
+  // Visual skin: California beach / Christmas / Russian New Year (persisted)
   let skin: Skin = loadSkin();
   game.setSkin(skin);
 
   function syncSkinUi(): void {
-    const christmas = skin === 'christmas';
-    if (skinIcon) skinIcon.textContent = christmas ? '🎄' : '🏖️';
-    btnToggleSkin?.classList.toggle('active', christmas);
-    btnToggleSkin?.setAttribute('aria-pressed', christmas ? 'true' : 'false');
-    toggleChristmasSkin?.setAttribute('aria-checked', christmas ? 'true' : 'false');
+    if (skinIcon) skinIcon.textContent = skinEmoji(skin);
+    btnToggleSkin?.classList.toggle('active', skin !== 'classic');
+    btnToggleSkin?.setAttribute('aria-pressed', skin !== 'classic' ? 'true' : 'false');
+    skinSelector?.querySelectorAll<HTMLButtonElement>('.skin-choice').forEach((btn) => {
+      const active = btn.dataset.skin === skin;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
   }
 
-  function toggleSkin(): void {
-    skin = nextSkin(skin);
+  function applySkin(next: Skin): void {
+    skin = next;
     saveSkin(skin);
     game.setSkin(skin);
     syncSkinUi();
   }
 
+  function toggleSkin(): void {
+    applySkin(nextSkin(skin));
+  }
+
   syncSkinUi();
   btnToggleSkin?.addEventListener('click', toggleSkin);
-  toggleChristmasSkin?.addEventListener('click', toggleSkin);
+  skinSelector?.addEventListener('click', (event) => {
+    const target = event.target as HTMLElement | null;
+    const choice = target?.closest<HTMLButtonElement>('.skin-choice');
+    const value = choice?.dataset.skin;
+    if (choice && isSkin(value) && value !== skin) applySkin(value);
+  });
 
   // Initialize Detector & HUD
   const detector = new GestureDetector();

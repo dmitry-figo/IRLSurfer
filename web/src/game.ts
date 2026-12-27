@@ -11,6 +11,8 @@ import { t } from './i18n';
 import { Skin } from './skins';
 import { TrackProjection, drawSnowfall, drawWinterSky, drawWinterTrack } from './winter';
 import { drawSantaPlayer, drawWinterObstacles, drawWinterOrnaments } from './winterActors';
+import { drawMoscowOnSevenHills, drawNewYearSky } from './newyear';
+import { drawDedMorozPlayer, drawNewYearGifts } from './newyearActors';
 
 export type Lane = -1 | 0 | 1;
 
@@ -766,7 +768,7 @@ export class RunnerGame {
     return this._skin;
   }
 
-  /** Switch the visual skin live (classic beach <-> Christmas winter). */
+  /** Switch the visual skin live (classic beach / Christmas / Russian New Year). */
   setSkin(skin: Skin): void {
     if (this._skin === skin) return;
     this._skin = skin;
@@ -997,6 +999,37 @@ export class RunnerGame {
       drawSnowfall(ctx, w, h, now);
 
       // 8. Floating popups
+      this.drawFloatingTexts(ctx, w, h, horizonY, vanishX);
+    } else if (this._skin === 'newyear') {
+      const proj: TrackProjection = {
+        x: (lane, z, ww, vx) => this.getTrackX(lane, z, ww, vx),
+        y: (z, hh, hy) => this.getTrackY(z, hh, hy),
+      };
+      // 1. Festive night sky with salute bursts
+      drawNewYearSky(ctx, w, horizonY, now, -this.state.currentLaneX * 12);
+
+      // 2. Snowy Moscow on seven hills: Kremlin, Spasskaya tower, onion domes
+      drawMoscowOnSevenHills(ctx, w, horizonY, now, -this.state.currentLaneX * 12);
+
+      // 3. Snow-covered three-lane track, meadows, forests & lanterns
+      drawWinterTrack(ctx, w, h, horizonY, vanishX, now, this._trackOffset, proj);
+
+      // 4. Wrapped gift collectibles
+      drawNewYearGifts(ctx, w, h, horizonY, vanishX, now, this.state.coinsList, proj);
+
+      // 5. Festive obstacles (garland arch, gifts, Christmas tree)
+      drawWinterObstacles(ctx, w, h, horizonY, vanishX, now, this.state.obstacles, proj);
+
+      // 6. Ded Moroz riding a snowboard with a staff and snow spray
+      drawDedMorozPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj);
+
+      // 7. Snow spray / confetti particles
+      this.drawParticles(ctx, w, h, horizonY, vanishX);
+
+      // 8. Falling snow over the scene
+      drawSnowfall(ctx, w, h, now);
+
+      // 9. Floating popups
       this.drawFloatingTexts(ctx, w, h, horizonY, vanishX);
     } else {
       // 1. Warm Golden Hour California Sky, Mountains, Palms & Sun
