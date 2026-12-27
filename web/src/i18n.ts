@@ -49,6 +49,23 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
     ru: 'При запуске сразу открывает панель камеры на весь экран, затем после калибровки — игру. Состояние запоминается.',
     en: 'On launch, opens the camera panel full screen, then the game after calibration. The choice is remembered.',
   },
+  'settings.christmasSkin': {
+    ru: 'Новогодний скин',
+    en: 'Christmas skin',
+  },
+  'settings.christmasSkinHint': {
+    ru: 'Санта на сноуборде, заснеженные леса и рождественский городок вдали. Состояние запоминается.',
+    en: 'Santa on a snowboard, snowy forests and a Christmas town in the distance. The choice is remembered.',
+  },
+  'dock.skin': { ru: 'Скин', en: 'Skin' },
+  'dock.skinTitle': {
+    ru: 'Переключить скин: Новый год / Пляж',
+    en: 'Toggle skin: Christmas / Beach',
+  },
+  'dock.skinAria': {
+    ru: 'Переключить скин (Новый год / Пляж)',
+    en: 'Toggle skin (Christmas / Beach)',
+  },
 
   // --- Command dock -------------------------------------------------------
   'dock.aria': { ru: 'Панель управления игрой', en: 'Game Command Dock' },

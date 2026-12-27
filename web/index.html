@@ -256,6 +256,10 @@
 
           <!-- Cluster 5: Quick-Access Slide-out Controls Drawer -->
           <div class="dock-cluster dock-cluster-drawer">
+            <button id="btnToggleSkin" class="btn btn-dock btn-skin-toggle" title="Переключить скин: Новый год / Пляж" aria-label="Переключить скин (Новый год / Пляж)" data-i18n-title="dock.skinTitle" data-i18n-aria="dock.skinAria">
+              <span class="btn-icon" id="skinIcon">🏖️</span>
+              <span class="btn-label" data-i18n="dock.skin">Скин</span>
+            </button>
             <button id="btnToggleDrawer" class="btn btn-dock btn-drawer-toggle" title="Toggle Controls &amp; Keys Guide [?]" aria-label="Toggle Controls &amp; Keys Guide (Shortcut: ?)" data-i18n-title="dock.drawerTitle" data-i18n-aria="dock.drawerAria" aria-expanded="false" aria-controls="controlsDrawer">
               <span class="btn-icon">⚙️</span>
               <span class="btn-label" data-i18n="dock.drawer">Keys</span>
@@ -407,6 +411,22 @@
               role="switch"
               aria-checked="true"
               aria-labelledby="autoFullscreenLabel"
+            >
+              <span class="switch-slider" aria-hidden="true"></span>
+            </button>
+          </div>
+          <div class="setting-row">
+            <span class="setting-text">
+              <span class="setting-label" id="christmasSkinLabel" data-i18n="settings.christmasSkin">Новогодний скин</span>
+              <span class="setting-hint" data-i18n="settings.christmasSkinHint">Санта на сноуборде, заснеженные леса и рождественский городок вдали. Состояние запоминается.</span>
+            </span>
+            <button
+              type="button"
+              id="toggleChristmasSkin"
+              class="switch"
+              role="switch"
+              aria-checked="false"
+              aria-labelledby="christmasSkinLabel"
             >
               <span class="switch-slider" aria-hidden="true"></span>
             </button>

@@ -20,6 +20,7 @@ import {
   nextStage,
   saveAutoFullscreen,
 } from './startupFlow';
+import { Skin, loadSkin, nextSkin, saveSkin } from './skins';
 
 // Apply the localized UI as early as possible: the module script is deferred,
 // so the DOM is already parsed and Russian (default) is painted first.
@@ -66,10 +67,38 @@ window.addEventListener('DOMContentLoaded', async () => {
   const toggleAutoFullscreen = document.getElementById(
     'toggleAutoFullscreen',
   ) as HTMLButtonElement | null;
+  const btnToggleSkin = document.getElementById('btnToggleSkin') as HTMLButtonElement | null;
+  const skinIcon = document.getElementById('skinIcon') as HTMLSpanElement | null;
+  const toggleChristmasSkin = document.getElementById(
+    'toggleChristmasSkin',
+  ) as HTMLButtonElement | null;
   const btnLang = document.getElementById('btnLang') as HTMLButtonElement | null;
 
   // Initialize Game Runner (started only when the game stage is reached)
   const game = new GameRunner(gameCanvas);
+
+  // Visual skin: classic beach or Christmas winter (persisted in localStorage)
+  let skin: Skin = loadSkin();
+  game.setSkin(skin);
+
+  function syncSkinUi(): void {
+    const christmas = skin === 'christmas';
+    if (skinIcon) skinIcon.textContent = christmas ? '🎄' : '🏖️';
+    btnToggleSkin?.classList.toggle('active', christmas);
+    btnToggleSkin?.setAttribute('aria-pressed', christmas ? 'true' : 'false');
+    toggleChristmasSkin?.setAttribute('aria-checked', christmas ? 'true' : 'false');
+  }
+
+  function toggleSkin(): void {
+    skin = nextSkin(skin);
+    saveSkin(skin);
+    game.setSkin(skin);
+    syncSkinUi();
+  }
+
+  syncSkinUi();
+  btnToggleSkin?.addEventListener('click', toggleSkin);
+  toggleChristmasSkin?.addEventListener('click', toggleSkin);
 
   // Initialize Detector & HUD
   const detector = new GestureDetector();

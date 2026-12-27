@@ -8,6 +8,9 @@
  */
 
 import { t } from './i18n';
+import { Skin } from './skins';
+import { TrackProjection, drawSnowfall, drawWinterSky, drawWinterTrack } from './winter';
+import { drawSantaPlayer, drawWinterObstacles, drawWinterOrnaments } from './winterActors';
 
 export type Lane = -1 | 0 | 1;
 
@@ -755,8 +758,20 @@ export class RunnerGame {
   readonly virtualWidth: number = 800;
   readonly virtualHeight: number = 600;
   private dpr: number = 1;
+  private _skin: Skin = 'classic';
 
   speedMultiplier: number = 1.0;
+
+  get skin(): Skin {
+    return this._skin;
+  }
+
+  /** Switch the visual skin live (classic beach <-> Christmas winter). */
+  setSkin(skin: Skin): void {
+    if (this._skin === skin) return;
+    this._skin = skin;
+    if (this._animationFrameId !== null) this.render();
+  }
 
   get isMuted(): boolean {
     return this.sounds.isMuted;
@@ -955,26 +970,56 @@ export class RunnerGame {
     const horizonY = h * 0.30;
     const vanishX = w * 0.5;
 
-    // 1. Warm Golden Hour California Sky, Mountains, Palms & Sun
-    this.drawSky(ctx, w, horizonY, vanishX, now);
+    if (this._skin === 'christmas') {
+      const proj: TrackProjection = {
+        x: (lane, z, ww, vx) => this.getTrackX(lane, z, ww, vx),
+        y: (z, hh, hy) => this.getTrackY(z, hh, hy),
+      };
+      // 1. Winter night sky, moon, snowy hills & distant Christmas town
+      drawWinterSky(ctx, w, horizonY, now, -this.state.currentLaneX * 12);
 
-    // 2. Pacific Ocean Waves on the sides & Sun-Bleached Wooden Pier Boardwalk
-    this.drawTrack(ctx, w, h, horizonY, vanishX, now);
+      // 2. Snow-covered three-lane track, snowy meadows, forests & lanterns
+      drawWinterTrack(ctx, w, h, horizonY, vanishX, now, this._trackOffset, proj);
 
-    // 3. Sparkling Golden Starfish Collectibles
-    this.drawCoins(ctx, w, h, horizonY, vanishX, now);
+      // 3. Hanging ornament collectibles
+      drawWinterOrnaments(ctx, w, h, horizonY, vanishX, now, this.state.coinsList, proj);
 
-    // 4. Beach Obstacles (Driftwood hurdle, Surf Shack awning, Lifeguard tower)
-    this.drawObstacles(ctx, w, h, horizonY, vanishX, now);
+      // 4. Festive obstacles (garland arch, gifts, Christmas tree)
+      drawWinterObstacles(ctx, w, h, horizonY, vanishX, now, this.state.obstacles, proj);
 
-    // 5. Retro Wood-Grain Longboard Surfer & Water Spray
-    this.drawPlayer(ctx, w, h, horizonY, vanishX, now);
+      // 5. Santa riding a snowboard with a snow spray trail
+      drawSantaPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj);
 
-    // 6. Natural Ocean Spray Particles
-    this.drawParticles(ctx, w, h, horizonY, vanishX);
+      // 6. Snow spray / confetti particles
+      this.drawParticles(ctx, w, h, horizonY, vanishX);
 
-    // 7. Floating Beach Popups
-    this.drawFloatingTexts(ctx, w, h, horizonY, vanishX);
+      // 7. Falling snow over the scene
+      drawSnowfall(ctx, w, h, now);
+
+      // 8. Floating popups
+      this.drawFloatingTexts(ctx, w, h, horizonY, vanishX);
+    } else {
+      // 1. Warm Golden Hour California Sky, Mountains, Palms & Sun
+      this.drawSky(ctx, w, horizonY, vanishX, now);
+
+      // 2. Pacific Ocean Waves on the sides & Sun-Bleached Wooden Pier Boardwalk
+      this.drawTrack(ctx, w, h, horizonY, vanishX, now);
+
+      // 3. Sparkling Golden Starfish Collectibles
+      this.drawCoins(ctx, w, h, horizonY, vanishX, now);
+
+      // 4. Beach Obstacles (Driftwood hurdle, Surf Shack awning, Lifeguard tower)
+      this.drawObstacles(ctx, w, h, horizonY, vanishX, now);
+
+      // 5. Retro Wood-Grain Longboard Surfer & Water Spray
+      this.drawPlayer(ctx, w, h, horizonY, vanishX, now);
+
+      // 6. Natural Ocean Spray Particles
+      this.drawParticles(ctx, w, h, horizonY, vanishX);
+
+      // 7. Floating Beach Popups
+      this.drawFloatingTexts(ctx, w, h, horizonY, vanishX);
+    }
 
     // 8. Frosted Sea-Glass Glassmorphic Scoreboard HUD
     this.drawHUD(ctx, w);
