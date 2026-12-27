@@ -57,3 +57,12 @@ export function skinIcon(skin: Skin): string {
   if (skin === 'newyear') return '🎆';
   return '🏖️';
 }
+
+/**
+ * Obstacle set for the winter skins: only the Russian New Year skin shows the
+ * reindeer / sleigh-with-Snow-Maiden pair; Christmas keeps the garland arch
+ * and the gift mound.
+ */
+export function usesNewYearObstacles(skin: Skin): boolean {
+  return skin === 'newyear';
+}

@@ -146,6 +146,8 @@ export function reindeerBlink(now: number, seed = 0): number {
   return Math.abs(t - 0.5) * 2;
 }
 
+const BULB_COLORS = ['#fde68a', '#fca5a5', '#93c5fd', '#86efac'];
+
 export function drawWinterObstacles(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -155,6 +157,7 @@ export function drawWinterObstacles(
   now: number,
   obstacles: WinterObstacle[],
   proj: TrackProjection,
+  newYearObstacles = false,
 ): void {
   ctx.save();
   for (const obs of obstacles) {
@@ -170,11 +173,123 @@ export function drawWinterObstacles(
     ctx.fill();
 
     if (obs.type === 'HIGH_BEAM') {
-      // A magnificent Christmas reindeer across the track: duck under its belly
-      drawReindeerObstacle(ctx, cx, groundY, width, obs.z, now, reindeerBlink(now, obs.id));
+      if (newYearObstacles) {
+        // Russian New Year: reindeer across the track, duck under its belly
+        drawReindeerObstacle(ctx, cx, groundY, width, obs.z, now, reindeerBlink(now, obs.id));
+      } else {
+        // Christmas: candy-cane poles with a snow-topped garland arch (duck under)
+        const beamY = groundY - Math.max(24, 70 * obs.z);
+        const poleW = Math.max(3, 7 * obs.z);
+        const segs = 5;
+        for (const px of [cx - width * 0.5, cx + width * 0.5]) {
+          for (let s = 0; s < segs; s++) {
+            const y0 = groundY - ((groundY - beamY) * s) / segs;
+            const y1 = groundY - ((groundY - beamY) * (s + 1)) / segs;
+            ctx.fillStyle = s % 2 === 0 ? '#ef4444' : '#f8fafc';
+            roundedRect(ctx, px - poleW / 2, y1, poleW, y0 - y1 + 0.5, poleW * 0.4);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.ellipse(px, beamY - poleW * 0.2, poleW * 0.8, poleW * 0.45, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // garland with snow on top
+        const gx1 = cx - width * 0.5;
+        const gx2 = cx + width * 0.5;
+        const sag = 5 * obs.z;
+        ctx.strokeStyle = '#15803d';
+        ctx.lineWidth = Math.max(3.5, 11 * obs.z);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(gx1, beamY);
+        ctx.quadraticCurveTo(cx, beamY + sag * 2, gx2, beamY);
+        ctx.stroke();
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = Math.max(1.4, 4 * obs.z);
+        ctx.beginPath();
+        ctx.moveTo(gx1, beamY - 3 * obs.z);
+        ctx.quadraticCurveTo(cx, beamY + sag * 2 - 3 * obs.z, gx2, beamY - 3 * obs.z);
+        ctx.stroke();
+
+        // glowing bulbs along the garland
+        for (let b = 0; b < 5; b++) {
+          const t = (b + 0.5) / 5;
+          const bx = gx1 + (gx2 - gx1) * t;
+          const by = beamY + sag * 4 * t * (1 - t) * 1.6;
+          const flick = 0.6 + 0.4 * Math.sin(now * 0.005 + b * 1.7 + obs.id);
+          const bulbR = Math.max(1.6, 4 * obs.z);
+          const glow = ctx.createRadialGradient(bx, by, 0, bx, by, bulbR * 3.2);
+          glow.addColorStop(0, `rgba(255, 240, 180, ${0.5 * flick})`);
+          glow.addColorStop(1, 'rgba(255, 240, 180, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(bx, by, bulbR * 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = BULB_COLORS[b % BULB_COLORS.length];
+          ctx.globalAlpha = 0.6 + 0.4 * flick;
+          ctx.beginPath();
+          ctx.arc(bx, by, bulbR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+
+        // golden star on top of the arch
+        ctx.fillStyle = '#fbbf24';
+        drawStar(ctx, cx, beamY - 7 * obs.z, Math.max(4, 9 * obs.z), Math.max(2, 4 * obs.z), 5);
+        ctx.fill();
+      }
     } else if (obs.type === 'LOW_HURDLE') {
-      // Festive sleigh with a flirty Snow Maiden lounging in it: jump over
-      drawSleighObstacle(ctx, cx, groundY, width, obs.z, now, obs.id);
+      if (newYearObstacles) {
+        // Russian New Year: sleigh with a flirty Snow Maiden lounging in it
+        drawSleighObstacle(ctx, cx, groundY, width, obs.z, now, obs.id);
+      } else {
+        // Christmas: wrapped gifts sitting on a snow mound (jump over)
+        const moundH = Math.max(8, 20 * obs.z);
+        const mound = ctx.createLinearGradient(0, groundY - moundH, 0, groundY);
+        mound.addColorStop(0, '#ffffff');
+        mound.addColorStop(1, '#cfe0f6');
+        ctx.fillStyle = mound;
+        ctx.beginPath();
+        ctx.ellipse(cx, groundY, width * 0.5, moundH, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const gift = (
+          gx: number,
+          gw: number,
+          gh: number,
+          body: string,
+          lid: string,
+        ) => {
+          const gy = groundY - gh - moundH * 0.35;
+          ctx.fillStyle = body;
+          roundedRect(ctx, gx - gw / 2, gy, gw, gh, Math.max(1.5, 3 * obs.z));
+          ctx.fill();
+          ctx.fillStyle = lid;
+          ctx.fillRect(gx - gw / 2, gy, gw, Math.max(2, gh * 0.22));
+          ctx.fillStyle = '#fde68a';
+          ctx.fillRect(gx - Math.max(1.2, 3 * obs.z), gy, Math.max(2.4, 6 * obs.z), gh);
+          ctx.fillRect(gx - gw / 2, gy + gh * 0.45, gw, Math.max(1.2, 3 * obs.z));
+          // bow
+          ctx.beginPath();
+          ctx.ellipse(gx - gw * 0.16, gy - Math.max(1.5, 3 * obs.z), gw * 0.16, Math.max(1.4, 3 * obs.z), 0, 0, Math.PI * 2);
+          ctx.ellipse(gx + gw * 0.16, gy - Math.max(1.5, 3 * obs.z), gw * 0.16, Math.max(1.4, 3 * obs.z), 0, 0, Math.PI * 2);
+          ctx.fill();
+          // snow dusting on the lid
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.beginPath();
+          ctx.ellipse(gx, gy, gw * 0.4, Math.max(1.2, 3 * obs.z), 0, 0, Math.PI * 2);
+          ctx.fill();
+        };
+
+        const bigW = width * 0.44;
+        const bigH = Math.max(10, 26 * obs.z);
+        gift(cx - width * 0.14, bigW, bigH, '#ef4444', '#b91c1c');
+        const smallW = width * 0.3;
+        const smallH = Math.max(8, 19 * obs.z);
+        gift(cx + width * 0.28, smallW, smallH, '#22c55e', '#15803d');
+      }
     } else {
       // Decorated Christmas tree (change lane to dodge)
       const treeH = Math.max(36, 96 * obs.z);

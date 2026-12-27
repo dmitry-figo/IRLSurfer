@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { reindeerBlink } from '../src/winterActors';
+import { usesNewYearObstacles } from '../src/skins';
 
 describe('Christmas reindeer obstacle', () => {
   it('keeps eyelid openness within 0..1 for any moment', () => {
@@ -34,5 +35,16 @@ describe('Christmas reindeer obstacle', () => {
       if (Math.abs(reindeerBlink(t, 0) - reindeerBlink(t, 1)) > 0.2) differs = true;
     }
     expect(differs).toBe(true);
+  });
+});
+
+describe('obstacle set per skin', () => {
+  it('keeps the old garland arch and gift mound for the Christmas skin', () => {
+    expect(usesNewYearObstacles('christmas')).toBe(false);
+    expect(usesNewYearObstacles('classic')).toBe(false);
+  });
+
+  it('uses the reindeer and sleigh only for the New Year skin', () => {
+    expect(usesNewYearObstacles('newyear')).toBe(true);
   });
 });

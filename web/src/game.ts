@@ -8,7 +8,7 @@
  */
 
 import { t } from './i18n';
-import { Skin } from './skins';
+import { Skin, usesNewYearObstacles } from './skins';
 import { TrackProjection, drawSnowfall, drawWinterSky, drawWinterTrack } from './winter';
 import { drawSantaPlayer, drawWinterObstacles, drawWinterOrnaments } from './winterActors';
 import { drawMoscowOnSevenHills, drawNewYearSky } from './newyear';
@@ -987,7 +987,7 @@ export class RunnerGame {
       drawWinterOrnaments(ctx, w, h, horizonY, vanishX, now, this.state.coinsList, proj);
 
       // 4. Festive obstacles (garland arch, gifts, Christmas tree)
-      drawWinterObstacles(ctx, w, h, horizonY, vanishX, now, this.state.obstacles, proj);
+      drawWinterObstacles(ctx, w, h, horizonY, vanishX, now, this.state.obstacles, proj, false);
 
       // 5. Santa riding a snowboard with a snow spray trail
       drawSantaPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj);
@@ -1017,8 +1017,18 @@ export class RunnerGame {
       // 4. Wrapped gift collectibles
       drawNewYearGifts(ctx, w, h, horizonY, vanishX, now, this.state.coinsList, proj);
 
-      // 5. Festive obstacles (garland arch, gifts, Christmas tree)
-      drawWinterObstacles(ctx, w, h, horizonY, vanishX, now, this.state.obstacles, proj);
+      // 5. Russian New Year obstacles: reindeer across the lane, sleigh with the Snow Maiden, tree
+      drawWinterObstacles(
+        ctx,
+        w,
+        h,
+        horizonY,
+        vanishX,
+        now,
+        this.state.obstacles,
+        proj,
+        usesNewYearObstacles(this._skin),
+      );
 
       // 6. Ded Moroz riding a snowboard with a staff and snow spray
       drawDedMorozPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj);
