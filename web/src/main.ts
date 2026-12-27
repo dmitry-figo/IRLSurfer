@@ -740,7 +740,8 @@ window.addEventListener('DOMContentLoaded', async () => {
       for (const ev of events) {
         hud.showGestureBanner(ev);
         if (poseDebug) {
-          const evDx = (1.0 - frame.centerX - detector.baseX) / detector.baseSw;
+          const evDx =
+            (1.0 - frame.shoulderCenterX - detector.baseShoulderX) / detector.baseSw;
           console.info(
             `[ev] ${ev} dx=${evDx.toFixed(2)} dy=${detector.lastDy.toFixed(2)} vel=${detector.lastVelY.toFixed(2)} lane=${detector.currentLane} t=${frame.timestamp.toFixed(2)}`,
           );
@@ -773,7 +774,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     // Gesture telemetry for tuning on a real body (?debug=1 / dev only)
     if (poseDebug && frame && detector.state === DetectorState.ACTIVE && now - lastGestureLog > 250) {
       lastGestureLog = now;
-      const liveDx = (1.0 - frame.centerX - detector.baseX) / detector.baseSw;
+      const liveDx =
+        (1.0 - frame.shoulderCenterX - detector.baseShoulderX) / detector.baseSw;
       const vis = (i: number): string => {
         const v = lastLandmarks?.[i]?.visibility;
         return typeof v === 'number' ? v.toFixed(2) : '--';

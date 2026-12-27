@@ -87,14 +87,31 @@ export class Frame {
   }
 
   /**
-   * Horizontal body center: visibility-weighted midpoint of shoulders and hips.
+   * Horizontal midpoint of the shoulders: the stable tracking anchor.
    *
-   * Shoulders are the most reliably detected landmarks of the lite model; the
-   * hips often fall below the visibility threshold (dark clothes, desk-height
-   * camera, frame cropping) and used to poison the center with garbage. With
-   * every point visible this is the plain torso average; as the hips fade out
-   * their weight (clamped visibility) drops and the center slides smoothly onto
-   * the shoulder midpoint instead of jumping.
+   * Shoulders are the only landmarks the lite model reports with consistently
+   * high visibility, and they carry the whole gesture geometry (position and
+   * scale). Tracking them directly means the measured displacement cannot be
+   * polluted by the hips fading in and out — a visibility-weighted torso center
+   * slides by ~0.15 frame units when the hips drop out, which after normalizing
+   * by the ~0.26 shoulder width reads as a 0.5+ vertical jump that never
+   * happened.
+   */
+  get shoulderCenterX(): number {
+    return (this.leftShoulder.x + this.rightShoulder.x) / 2;
+  }
+
+  /** Vertical midpoint of the shoulders: the stable tracking anchor. */
+  get shoulderCenterY(): number {
+    return (this.leftShoulder.y + this.rightShoulder.y) / 2;
+  }
+
+  /**
+   * Horizontal torso midpoint: visibility-weighted average of shoulders and
+   * hips. Kept as the calibration/diagnostic reference (the baseline `baseX` is
+   * expressed in these units); gesture displacement is measured from the
+   * shoulder anchor `shoulderCenterX`, which does not jump when hip visibility
+   * changes.
    */
   get centerX(): number {
     return weightedCenter([
@@ -106,11 +123,9 @@ export class Frame {
   }
 
   /**
-   * Vertical body center: visibility-weighted midpoint of shoulders and hips.
-   *
-   * Calibration stores the baseline of this same value, so the constant
-   * shoulder-to-torso offset cancels out. During a crouch the shoulders drop
-   * more than the hips, which only makes ducks easier to spot.
+   * Vertical torso midpoint: visibility-weighted average of shoulders and
+   * hips. Same role as `centerX`: reference/diagnostic value, while the
+   * gesture geometry is anchored on `shoulderCenterY`.
    */
   get centerY(): number {
     return weightedCenter([

@@ -67,15 +67,15 @@ export function rememberDelegate(
 /**
  * Delegate order inside the pose worker.
  *
- * Measured on the reference laptop (Intel UHD Graphics 630): the worker's GPU
- * delegate costs ~105 ms per frame because its offscreen GL context takes a
- * slow path, while XNNPACK on CPU needs ~24 ms — and the ~40 ms block of
- * main-thread GPU inference is gone anyway once inference is off-thread. So
- * inside a worker CPU is the fast path. An explicit `?delegate=` still wins.
+ * Measured on the reference laptop (Intel UHD Graphics 630) with a real body in
+ * frame: GPU inside the worker runs ~70 ms per frame (~14 Hz), CPU (XNNPACK)
+ * ~105 ms (~9-10 Hz). The earlier "CPU is faster" reading came from a synthetic
+ * fake-camera video and was a methodology error, so GPU goes first again and
+ * CPU stays as the fallback. An explicit `?delegate=` still wins.
  */
 export function workerDelegateOrder(search: string): PoseDelegateName[] {
   const explicit = delegateFromQuery(search);
   if (explicit === 'CPU') return ['CPU'];
   if (explicit === 'GPU') return ['GPU', 'CPU'];
-  return ['CPU', 'GPU'];
+  return ['GPU', 'CPU'];
 }

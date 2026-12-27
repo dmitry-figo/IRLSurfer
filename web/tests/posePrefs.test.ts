@@ -70,10 +70,10 @@ describe('pose delegate preferences', () => {
 });
 
 describe('worker delegate order', () => {
-  it('prefers CPU inside the worker when no delegate was requested', () => {
-    // In-worker GPU context measured ~105 ms/frame vs ~24 ms for CPU (XNNPACK)
-    expect(workerDelegateOrder('')).toEqual(['CPU', 'GPU']);
-    expect(workerDelegateOrder('?debug=1')).toEqual(['CPU', 'GPU']);
+  it('prefers GPU inside the worker when no delegate was requested', () => {
+    // Real-body measurement: in-worker GPU ~70 ms/frame vs CPU ~105 ms/frame
+    expect(workerDelegateOrder('')).toEqual(['GPU', 'CPU']);
+    expect(workerDelegateOrder('?debug=1')).toEqual(['GPU', 'CPU']);
   });
 
   it('honours an explicit ?delegate= override and tries only that one first', () => {

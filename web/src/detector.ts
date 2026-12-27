@@ -31,16 +31,38 @@ export enum DetectorState {
 const RECENTER_REFERENCE_FPS = 30.0;
 /** Upper bound on the dt used for recentering so one stale frame cannot jump the baseline. */
 const RECENTER_MAX_DT = 0.1;
+/** Time constant of the vertical-velocity low-pass filter (seconds). */
+const VELOCITY_SMOOTH_TAU = 0.06;
+/** Upper bound on the dt fed to the velocity filter (a stale frame must not spike it). */
+const VELOCITY_MAX_DT = 0.1;
+/**
+ * A displacement this many times the threshold is a real gesture and fires on
+ * the first frame; a weaker (marginal) displacement must persist for one more
+ * frame, which rejects isolated single-frame landmark spikes.
+ */
+const GESTURE_STRONG_FACTOR = 1.3;
+/** Fraction of the threshold the previous frame must already have covered. */
+const GESTURE_CONFIRM_FACTOR = 0.8;
+
+function mean(values: number[]): number {
+  return values.reduce((a, b) => a + b, 0) / values.length;
+}
 
 export class GestureDetector {
   readonly config: GestureConfig;
   state: DetectorState = DetectorState.CALIBRATING;
   private _previousState: DetectorState = DetectorState.CALIBRATING;
 
-  // Baseline calibration values
+  // Baseline calibration values (torso center: reference / diagnostics)
   baseX: number = 0.5;
   baseY: number = 0.5;
   baseSw: number = 0.2;
+
+  // Tracking anchor baseline: mirrored X and raw Y of the shoulder midpoint.
+  // Gesture displacement is measured from here — the hips fade in and out of
+  // detection and would otherwise drag the tracked point around.
+  baseShoulderX: number = 0.5;
+  baseShoulderY: number = 0.4;
 
   // Calibration accumulation
   private _calibStartTime: number | null = null;
@@ -49,6 +71,8 @@ export class GestureDetector {
   private _calibWasInterrupted: boolean = false;
   private _calibXSamples: number[] = [];
   private _calibYSamples: number[] = [];
+  private _calibShoulderXSamples: number[] = [];
+  private _calibShoulderYSamples: number[] = [];
   private _calibSwSamples: number[] = [];
 
   // Distance tracking
@@ -58,6 +82,7 @@ export class GestureDetector {
   currentLane: number = 0; // -1: left, 0: center, +1: right
   lastDy: number = 0.0;
   lastVelY: number = 0.0;
+  private _smoothedVelY: number = 0.0;
   private _lastTimestamp: number | null = null;
 
   // Cooldown & hold timers
@@ -170,8 +195,13 @@ export class GestureDetector {
     this._calibWasInterrupted = false;
     this._calibXSamples = [];
     this._calibYSamples = [];
+    this._calibShoulderXSamples = [];
+    this._calibShoulderYSamples = [];
     this._calibSwSamples = [];
     this.currentLane = 0;
+    this.lastDy = 0.0;
+    this.lastVelY = 0.0;
+    this._smoothedVelY = 0.0;
     this._wristTouchStartTime = null;
     this._hoverboardFiredForTouch = false;
     this.lastDistanceStatus = DistanceStatus.UNKNOWN;
@@ -192,9 +222,9 @@ export class GestureDetector {
     }
 
     // Mirror horizontal coordinate: physical step right moves right
-    const mirroredX = 1.0 - frame.centerX;
-    const rawY = frame.centerY;
-    const rawSw = frame.shoulderWidth;
+    const torsoX = 1.0 - frame.centerX;
+    const torsoY = frame.centerY;
+    const torsoSw = frame.shoulderWidth;
 
     if (this.state === DetectorState.CALIBRATING) {
       if (this.lastDistanceStatus !== DistanceStatus.OPTIMAL) {
@@ -202,15 +232,24 @@ export class GestureDetector {
         this._calibWasInterrupted = true;
         return [];
       }
-      return this._handleCalibration(mirroredX, rawY, rawSw, frame.timestamp);
+      return this._handleCalibration(
+        torsoX,
+        torsoY,
+        1.0 - frame.shoulderCenterX,
+        frame.shoulderCenterY,
+        torsoSw,
+        frame.timestamp,
+      );
     }
 
-    return this._handleActive(frame, mirroredX, rawY, frame.timestamp);
+    return this._handleActive(frame, torsoX, torsoY, frame.timestamp);
   }
 
   private _handleCalibration(
-    mirroredX: number,
-    rawY: number,
+    torsoX: number,
+    torsoY: number,
+    shoulderX: number,
+    shoulderY: number,
     rawSw: number,
     timestamp: number,
   ): GestureEvent[] {
@@ -233,19 +272,20 @@ export class GestureDetector {
       this._calibLastTime = timestamp;
     }
 
-    this._calibXSamples.push(mirroredX);
-    this._calibYSamples.push(rawY);
+    this._calibXSamples.push(torsoX);
+    this._calibYSamples.push(torsoY);
+    this._calibShoulderXSamples.push(shoulderX);
+    this._calibShoulderYSamples.push(shoulderY);
     this._calibSwSamples.push(rawSw);
     this._lastTimestamp = timestamp;
 
     const elapsed = this._calibAccumulatedTime;
     if (elapsed >= this.config.calibration_seconds && this._calibXSamples.length >= 2) {
-      this.baseX =
-        this._calibXSamples.reduce((a, b) => a + b, 0) / this._calibXSamples.length;
-      this.baseY =
-        this._calibYSamples.reduce((a, b) => a + b, 0) / this._calibYSamples.length;
-      this.baseSw =
-        this._calibSwSamples.reduce((a, b) => a + b, 0) / this._calibSwSamples.length;
+      this.baseX = mean(this._calibXSamples);
+      this.baseY = mean(this._calibYSamples);
+      this.baseShoulderX = mean(this._calibShoulderXSamples);
+      this.baseShoulderY = mean(this._calibShoulderYSamples);
+      this.baseSw = mean(this._calibSwSamples);
 
       if (this.baseSw <= 1e-4) {
         this.baseSw = 0.2;
@@ -254,6 +294,7 @@ export class GestureDetector {
       this.currentLane = 0;
       this.lastDy = 0.0;
       this.lastVelY = 0.0;
+      this._smoothedVelY = 0.0;
       this._lastTimestamp = timestamp;
       this.state = DetectorState.ACTIVE;
     }
@@ -263,22 +304,39 @@ export class GestureDetector {
 
   private _handleActive(
     frame: Frame,
-    mirroredX: number,
-    rawY: number,
+    torsoX: number,
+    torsoY: number,
     timestamp: number,
   ): GestureEvent[] {
     const events: GestureEvent[] = [];
 
+    // Gesture geometry is anchored on the shoulder midpoint. The hips drift in
+    // and out of the lite model's detections; letting them contribute to the
+    // tracked point moved it by ~0.5 shoulder widths whenever their visibility
+    // changed, which read as a phantom jump/duck while standing still.
+    const shoulderX = 1.0 - frame.shoulderCenterX;
+    const shoulderY = frame.shoulderCenterY;
+
     // Displacements normalized by baseline shoulder width
-    const dx = (mirroredX - this.baseX) / this.baseSw;
+    const dx = (shoulderX - this.baseShoulderX) / this.baseSw;
     // Upward motion: y decreases, so baseY - rawY > 0 (jump)
     // Downward motion: y increases, so baseY - rawY < 0 (duck)
-    const dy = (this.baseY - rawY) / this.baseSw;
+    const dy = (this.baseShoulderY - shoulderY) / this.baseSw;
+    const previousDy = this.lastDy;
 
-    // Compute vertical velocity
+    // Vertical velocity, low-pass filtered in wall-clock time. Frame-to-frame
+    // differences at the 10-30 Hz the worker actually delivers (with jittery
+    // 35-115 ms inference gaps) are dominated by landmark noise: raw spikes of
+    // ±10 shoulder widths/s opened the velocity gate on their own.
     const dt =
       this._lastTimestamp !== null ? timestamp - this._lastTimestamp : 0.0;
-    const velY = dt > 1e-4 ? (dy - this.lastDy) / dt : 0.0;
+    const rawVelY = dt > 1e-4 ? (dy - previousDy) / dt : 0.0;
+    if (dt > 1e-4) {
+      const velDt = Math.min(dt, VELOCITY_MAX_DT);
+      const velAlpha = 1.0 - Math.exp(-velDt / VELOCITY_SMOOTH_TAU);
+      this._smoothedVelY += velAlpha * (rawVelY - this._smoothedVelY);
+    }
+    const velY = dt > 1e-4 ? this._smoothedVelY : 0.0;
 
     this.lastDy = dy;
     this.lastVelY = velY;
@@ -290,9 +348,15 @@ export class GestureDetector {
       events.push(ev);
     }
 
-    // 2. Jump detection
+    // 2. Jump detection. A strong displacement fires immediately; a marginal
+    // one needs the previous frame to back it up, so a single noisy frame
+    // cannot trigger a gesture.
+    const jumpConfirmed =
+      dy >= this.config.jump_dy_thresh * GESTURE_STRONG_FACTOR ||
+      previousDy >= this.config.jump_dy_thresh * GESTURE_CONFIRM_FACTOR;
     if (
       dy >= this.config.jump_dy_thresh &&
+      jumpConfirmed &&
       velY >= this.jumpVelThresh &&
       timestamp - this._lastJumpTime >= this.jumpCooldownSec
     ) {
@@ -302,6 +366,8 @@ export class GestureDetector {
     // 3. Duck detection
     else if (
       dy <= this.config.duck_dy_thresh &&
+      (dy <= this.config.duck_dy_thresh * GESTURE_STRONG_FACTOR ||
+        previousDy <= this.config.duck_dy_thresh * GESTURE_CONFIRM_FACTOR) &&
       velY <= this.duckVelThresh &&
       timestamp - this._lastDuckTime >= this.duckCooldownSec
     ) {
@@ -330,8 +396,10 @@ export class GestureDetector {
       const clampedDt = Math.min(Math.max(dt, 0.0), RECENTER_MAX_DT);
       const alpha =
         1.0 - Math.pow(1.0 - this.config.recenter_alpha, clampedDt * RECENTER_REFERENCE_FPS);
-      this.baseX = (1.0 - alpha) * this.baseX + alpha * mirroredX;
-      this.baseY = (1.0 - alpha) * this.baseY + alpha * rawY;
+      this.baseShoulderX = (1.0 - alpha) * this.baseShoulderX + alpha * shoulderX;
+      this.baseShoulderY = (1.0 - alpha) * this.baseShoulderY + alpha * shoulderY;
+      this.baseX = (1.0 - alpha) * this.baseX + alpha * torsoX;
+      this.baseY = (1.0 - alpha) * this.baseY + alpha * torsoY;
     }
 
     return events;
