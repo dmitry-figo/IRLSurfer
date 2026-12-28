@@ -365,6 +365,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   function togglePause(): void {
     const nextPaused = !game.state.isPaused;
     game.state.isPaused = nextPaused;
+    autoPausedForPose = false;
     if (nextPaused) {
       detector.pause();
     } else {
@@ -462,15 +463,22 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   // Vision distance status badge updater
   let lastBadgeKey = '';
+  // True while no valid pose has been seen for a while ("no pose" state)
+  let poseMissing = false;
   function updateDistanceBadge(): void {
     if (!visionDistanceBadge) return;
     const kb = btnModeKeyboard.classList.contains('active');
-    const key = kb ? 'kb' : String(detector.lastDistanceStatus);
+    const key = kb ? 'kb' : poseMissing ? 'poseLost' : String(detector.lastDistanceStatus);
     if (key === lastBadgeKey) return;
     lastBadgeKey = key;
     if (kb) {
       visionDistanceBadge.className = 'vision-distance-badge status-standby';
       visionDistanceBadge.innerHTML = `<span class="badge-icon">⌨️</span><span class="badge-text">${t('badge.keyboard')}</span>`;
+      return;
+    }
+    if (key === 'poseLost') {
+      visionDistanceBadge.className = 'vision-distance-badge status-unknown';
+      visionDistanceBadge.innerHTML = `<span class="badge-icon">🔍</span><span class="badge-text">${t('badge.searching')}</span>`;
       return;
     }
 
@@ -504,6 +512,18 @@ window.addEventListener('DOMContentLoaded', async () => {
   let lastSlowLog = 0;
   let lastGestureLog = 0;
   const frameGate = new FrameGate();
+
+  // "No pose" is a state, not a silent continuation: after 2 s without a valid
+  // pose the game pauses with the searching hint; a steady pose brings it back.
+  const POSE_LOST_PAUSE_MS = 2000;
+  const POSE_RECOVER_RESUME_MS = 500;
+  // Single dropped detections must not restart the recovery countdown
+  const POSE_RECOVER_GRACE_MS = 400;
+  let poseLostSince: number | null = null;
+  let poseRecoverSince: number | null = null;
+  let autoPausedForPose = false;
+  let lastPoseFrameAt = 0;
+  const widthSamples: Array<{ ts: number; w: number }> = [];
 
   // Mode switching
   function setMode(mode: 'keyboard' | 'webcam'): void {
@@ -701,6 +721,14 @@ window.addEventListener('DOMContentLoaded', async () => {
     // velocity, lane steps) needs a steady sample stream, so pacing is only
     // applied to the cosmetic HUD redraw below.
     const { frame, rawLandmarks, updated } = poseTracker.detect(now);
+    const frameDtMs = lastPoseFrameAt > 0 ? now - lastPoseFrameAt : 0;
+    if (frame) {
+      lastPoseFrameAt = now;
+      widthSamples.push({ ts: now, w: frame.shoulderWidth });
+      while (widthSamples.length > 0 && now - widthSamples[0].ts > 1000) {
+        widthSamples.shift();
+      }
+    }
     // Keep HUD pacing in step with the measured inference cost (ignore the
     // warm-up spike of the very first frames)
     if (poseTracker.avgDetectMs < 500) {
@@ -740,10 +768,8 @@ window.addEventListener('DOMContentLoaded', async () => {
       for (const ev of events) {
         hud.showGestureBanner(ev);
         if (poseDebug) {
-          const evDx =
-            (1.0 - frame.shoulderCenterX - detector.baseShoulderX) / detector.baseSw;
           console.info(
-            `[ev] ${ev} dx=${evDx.toFixed(2)} dy=${detector.lastDy.toFixed(2)} vel=${detector.lastVelY.toFixed(2)} lane=${detector.currentLane} t=${frame.timestamp.toFixed(2)}`,
+            `[ev] ${ev} dx=${detector.lastDx.toFixed(2)} dy=${detector.lastDy.toFixed(2)} vel=${detector.lastVelY.toFixed(2)} lane=${detector.currentLane} t=${frame.timestamp.toFixed(2)}`,
           );
         }
 
@@ -771,18 +797,74 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     if (updated) lastLandmarks = rawLandmarks;
 
+    // "No pose" state: pause the game and show the hint instead of running
+    // blind (journal: minutes of hVis=0.00 with the game silently continuing).
+    if (detector.state === DetectorState.ACTIVE && btnModeWebcam.classList.contains('active')) {
+      const poseValid = !!frame && frame.isValid(detector.config.min_visibility);
+      if (poseValid) {
+        poseLostSince = null;
+        poseMissing = false;
+        if (autoPausedForPose) {
+          if (poseRecoverSince === null) {
+            poseRecoverSince = now;
+          } else if (now - poseRecoverSince >= POSE_RECOVER_RESUME_MS) {
+            autoPausedForPose = false;
+            poseRecoverSince = null;
+            game.state.isPaused = false;
+            updatePauseButton();
+          }
+        }
+      } else {
+        poseMissing = true;
+        if (poseLostSince === null) poseLostSince = now;
+        if (poseRecoverSince !== null && now - poseLostSince > POSE_RECOVER_GRACE_MS) {
+          poseRecoverSince = null;
+        }
+        if (
+          !autoPausedForPose &&
+          !game.state.isPaused &&
+          now - poseLostSince >= POSE_LOST_PAUSE_MS
+        ) {
+          autoPausedForPose = true;
+          game.state.isPaused = true;
+          // The detector stays ACTIVE on purpose: pausing it would stop the
+          // only source of landmark frames and the person could never be
+          // seen again to resume the game.
+          updatePauseButton();
+          if (poseDebug) {
+            console.info(
+              `[g] pose lost for ${((now - poseLostSince) / 1000).toFixed(1)}s -> auto-pause`,
+            );
+          }
+        }
+      }
+      updateDistanceBadge();
+    }
+
     // Gesture telemetry for tuning on a real body (?debug=1 / dev only)
-    if (poseDebug && frame && detector.state === DetectorState.ACTIVE && now - lastGestureLog > 250) {
+    if (
+      poseDebug &&
+      updated &&
+      detector.state === DetectorState.ACTIVE &&
+      now - lastGestureLog > 250
+    ) {
       lastGestureLog = now;
-      const liveDx =
-        (1.0 - frame.shoulderCenterX - detector.baseShoulderX) / detector.scaleSw;
       const vis = (i: number): string => {
         const v = lastLandmarks?.[i]?.visibility;
         return typeof v === 'number' ? v.toFixed(2) : '--';
       };
-      const valid = frame.isValid(detector.config.min_visibility) ? 1 : 0;
+      const valid = frame && frame.isValid(detector.config.min_visibility) ? 1 : 0;
+      const lsw = frame ? frame.shoulderWidth.toFixed(2) : '--';
+      let wMin = Infinity;
+      let wMax = -Infinity;
+      for (const s of widthSamples) {
+        if (s.w < wMin) wMin = s.w;
+        if (s.w > wMax) wMax = s.w;
+      }
+      const lswRange =
+        widthSamples.length > 0 ? `${wMin.toFixed(2)}-${wMax.toFixed(2)}` : '--';
       console.info(
-        `[g] valid=${valid} sVis=${vis(11)}/${vis(12)} hVis=${vis(23)}/${vis(24)} lsw=${frame.shoulderWidth.toFixed(2)} dx=${liveDx.toFixed(2)} dy=${detector.lastDy.toFixed(2)} vel=${detector.lastVelY.toFixed(2)} lane=${detector.currentLane} sw=${detector.baseSw.toFixed(2)}/${detector.scaleSw.toFixed(2)} smRej=${poseTracker.landmarksRejected} pose=${poseTracker.avgDetectMs.toFixed(0)}`,
+        `[g] valid=${valid} sVis=${vis(11)}/${vis(12)} hVis=${vis(23)}/${vis(24)} lsw=${lsw}[${lswRange}] dx=${detector.lastDx.toFixed(2)} dy=${detector.lastDy.toFixed(2)} vel=${detector.lastVelY.toFixed(2)} lane=${detector.currentLane} sw=${detector.baseSw.toFixed(2)}/${detector.scaleSw.toFixed(2)} dt=${frameDtMs.toFixed(0)} rejWin=${poseTracker.landmarksRejected} pose=${poseTracker.avgDetectMs.toFixed(0)}`,
       );
     }
 

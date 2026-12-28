@@ -28,6 +28,25 @@ const RIGHT_SHOULDER = 12;
 export const MEDIAN_WINDOW = 3;
 /** Time constant of the follow-up exponential smoother (ms). */
 export const SMOOTH_TAU_MS = 80;
+/**
+ * Motion-aware smoothing: with a fixed 80 ms time constant a real jump
+ * (200-300 ms at 14 Hz) lost both amplitude and ~80 ms of latency, so soft
+ * jumps never crossed the 0.22 threshold. When the median output moves more
+ * than `SMOOTH_MOTION_LOW` of the frame per sample the smoother speeds up,
+ * reaching `SMOOTH_TAU_FAST_MS` at `SMOOTH_MOTION_HIGH`, while a standing
+ * person (residual below LOW) keeps the full smoothing.
+ */
+export const SMOOTH_MOTION_LOW = 0.010;
+export const SMOOTH_MOTION_HIGH = 0.035;
+export const SMOOTH_TAU_FAST_MS = 20;
+/**
+ * A gesture moves the shoulders fast enough that the 3-sample median alone
+ * costs a full sample (~70 ms at 14 Hz). When two consecutive raw samples
+ * move in the same direction and the latest step exceeds `RAW_MOTION_MIN`,
+ * the median is bypassed and the newest pose is used instead. A single-frame
+ * teleport cannot pass: its next sample moves the other way.
+ */
+export const RAW_MOTION_MIN = 0.012;
 /** Upper bound on the dt fed to the smoother (ms). */
 export const SMOOTH_MAX_DT_MS = 200;
 /** Rolling window of recent shoulder widths (samples). */
@@ -36,6 +55,15 @@ export const WIDTH_WINDOW = 15;
 export const WIDTH_TOLERANCE = 0.45;
 /** How many width samples are needed before the gate may reject a frame. */
 export const WIDTH_MIN_SAMPLES = 3;
+/**
+ * How long an implausible width may be rejected before it is accepted as the
+ * new reference. Without this bound the reference froze on the first few
+ * samples and a real width change (stepping towards the camera, 0.14 -> 0.45)
+ * was rejected forever (journal B: `smRej` non-zero in 492 of 599 lines).
+ */
+export const WIDTH_HOLD_MAX_MS = 450;
+/** Diagnostics window for `rejected` (ms). */
+export const REJECT_WINDOW_MS = 1000;
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -50,6 +78,54 @@ function poseShoulderWidth(landmarks: Landmark[]): number {
   const r = landmarks[RIGHT_SHOULDER];
   if (!l || !r) return 0;
   return Math.hypot(l.x - r.x, l.y - r.y);
+}
+
+/** Largest shoulder displacement between two poses (fraction of the frame). */
+function shoulderMotion(a: Landmark[], b: Landmark[]): number {
+  let motion = 0;
+  for (const idx of [LEFT_SHOULDER, RIGHT_SHOULDER]) {
+    const p = a[idx];
+    const q = b[idx];
+    if (!p || !q) continue;
+    motion = Math.max(motion, Math.abs(q.x - p.x), Math.abs(q.y - p.y));
+  }
+  return motion;
+}
+
+/** Shoulder displacement between two poses, per axis, signed on the dominant one. */
+function shoulderDelta(a: Landmark[], b: Landmark[]): { x: number; y: number } {
+  let x = 0;
+  let y = 0;
+  for (const idx of [LEFT_SHOULDER, RIGHT_SHOULDER]) {
+    const p = a[idx];
+    const q = b[idx];
+    if (!p || !q) continue;
+    if (Math.abs(q.x - p.x) > Math.abs(x)) x = q.x - p.x;
+    if (Math.abs(q.y - p.y) > Math.abs(y)) y = q.y - p.y;
+  }
+  return { x, y };
+}
+
+/** True when this step and the previous one are a sustained move, not a spike. */
+function isSustainedMotion(
+  prev: { x: number; y: number } | null,
+  cur: { x: number; y: number },
+): boolean {
+  const mag = Math.max(Math.abs(cur.x), Math.abs(cur.y));
+  if (mag < RAW_MOTION_MIN || prev === null) return false;
+  const prevMag = Math.max(Math.abs(prev.x), Math.abs(prev.y));
+  if (prevMag < RAW_MOTION_MIN * 0.5) return false;
+  const sameX = cur.x * prev.x > 0 && Math.abs(cur.x) >= Math.abs(cur.y);
+  const sameY = cur.y * prev.y > 0 && Math.abs(cur.y) > Math.abs(cur.x);
+  return sameX || sameY;
+}
+
+/** Time constant for one sample, shortened while the body is really moving. */
+function smoothTauMs(motion: number): number {
+  if (motion <= SMOOTH_MOTION_LOW) return SMOOTH_TAU_MS;
+  if (motion >= SMOOTH_MOTION_HIGH) return SMOOTH_TAU_FAST_MS;
+  const t = (motion - SMOOTH_MOTION_LOW) / (SMOOTH_MOTION_HIGH - SMOOTH_MOTION_LOW);
+  return Math.max(SMOOTH_TAU_FAST_MS, SMOOTH_TAU_MS * (1 - t));
 }
 
 function visOf(lm: Landmark): number {
@@ -84,13 +160,41 @@ function medianLandmarks(history: Landmark[][]): Landmark[] {
 export class LandmarkSmoother {
   private medianHistory: Landmark[][] = [];
   private widthHistory: number[] = [];
+  /** Widths that failed the gate but may become the new reference. */
+  private widthCandidates: Array<{ width: number; ts: number }> = [];
   private stable: Landmark[] | null = null;
   private lastTimestampMs: number | null = null;
-  private _rejected = 0;
+  private nowMs = 0;
+  private rejectTimes: number[] = [];
+  private _rejectedTotal = 0;
+  private lastRaw: Landmark[] | null = null;
+  private lastRawDelta: { x: number; y: number } | null = null;
 
-  /** Frames rejected as implausible since the last reset (diagnostics). */
+  /**
+   * Frames rejected as implausible in the last `REJECT_WINDOW_MS` (diagnostics):
+   * a rate, not a cumulative counter, so a healthy stream reads 0.
+   */
   get rejected(): number {
-    return this._rejected;
+    this.pruneRejects();
+    return this.rejectTimes.length;
+  }
+
+  /** Frames rejected since the last reset (diagnostics). */
+  get rejectedTotal(): number {
+    return this._rejectedTotal;
+  }
+
+  private pruneRejects(): void {
+    const cutoff = this.nowMs - REJECT_WINDOW_MS;
+    while (this.rejectTimes.length > 0 && this.rejectTimes[0] < cutoff) {
+      this.rejectTimes.shift();
+    }
+  }
+
+  private countReject(timestampMs: number): void {
+    this.rejectTimes.push(timestampMs);
+    this._rejectedTotal++;
+    this.pruneRejects();
   }
 
   /** Median of the recent shoulder widths, 0 while there is no reference. */
@@ -101,33 +205,60 @@ export class LandmarkSmoother {
   reset(): void {
     this.medianHistory = [];
     this.widthHistory = [];
+    this.widthCandidates = [];
     this.stable = null;
     this.lastTimestampMs = null;
-    this._rejected = 0;
+    this.nowMs = 0;
+    this.rejectTimes = [];
+    this._rejectedTotal = 0;
+    this.lastRaw = null;
+    this.lastRawDelta = null;
   }
 
   /**
-   * Feed one raw pose. Returns the filtered pose, or the last plausible pose
-   * when this frame failed the sanity gate, or null when the pose is lost.
+   * Feed one raw pose. Returns the filtered pose, or null when the pose is
+   * lost or this frame failed the plausibility gate — a rejected frame must
+   * NOT come back as the old pose with a fresh timestamp, because the detector
+   * would read that as "motionless" and absorb a stale pose as the new
+   * neutral. A width that stays implausible for `WIDTH_HOLD_MAX_MS` is a real
+   * body-scale change: the reference is re-seated on it and the filter snaps
+   * to the new pose.
    */
   push(landmarks: Landmark[] | null, timestampMs: number): Landmark[] | null {
     if (!landmarks || landmarks.length === 0) {
       this.reset();
       return null;
     }
+    this.nowMs = timestampMs;
+    this.pruneRejects();
 
     const width = poseShoulderWidth(landmarks);
-    if (
-      width > 0 &&
-      this.widthHistory.length >= WIDTH_MIN_SAMPLES &&
-      this.stable !== null &&
-      Math.abs(width - this.shoulderWidthRef) >
-        this.shoulderWidthRef * WIDTH_TOLERANCE
-    ) {
-      this._rejected++;
-      return this.stable;
+    const ref = this.shoulderWidthRef;
+    const hasRef = this.widthHistory.length >= WIDTH_MIN_SAMPLES && ref > 0;
+    let reseat = false;
+
+    if (width > 0 && hasRef && Math.abs(width - ref) > ref * WIDTH_TOLERANCE) {
+      this.widthCandidates.push({ width, ts: timestampMs });
+      if (this.widthCandidates.length > WIDTH_WINDOW) this.widthCandidates.shift();
+      const heldMs = timestampMs - this.widthCandidates[0].ts;
+      if (heldMs < WIDTH_HOLD_MAX_MS) {
+        this.countReject(timestampMs);
+        return null;
+      }
+      reseat = true;
+    } else {
+      this.widthCandidates = [];
     }
-    if (width > 0) {
+
+    if (reseat) {
+      const newWidth = median(this.widthCandidates.map((c) => c.width));
+      // Fill the window with the new reference so the very next frame is
+      // judged against it instead of sneaking in through the min-samples gap.
+      this.widthHistory = new Array<number>(WIDTH_MIN_SAMPLES).fill(newWidth);
+      this.widthCandidates = [];
+      this.medianHistory = [];
+      this.stable = null;
+    } else if (width > 0) {
       this.widthHistory.push(width);
       if (this.widthHistory.length > WIDTH_WINDOW) this.widthHistory.shift();
     }
@@ -135,7 +266,13 @@ export class LandmarkSmoother {
     this.medianHistory.push(landmarks);
     if (this.medianHistory.length > MEDIAN_WINDOW) this.medianHistory.shift();
 
-    const target = medianLandmarks(this.medianHistory);
+    // Sustained fast motion (a jump, a sidestep) skips the median delay.
+    const delta = this.lastRaw ? shoulderDelta(this.lastRaw, landmarks) : null;
+    const bypass = delta !== null && isSustainedMotion(this.lastRawDelta, delta);
+    this.lastRaw = landmarks;
+    this.lastRawDelta = delta;
+
+    const target = bypass ? landmarks : medianLandmarks(this.medianHistory);
     const previous = this.stable;
 
     if (previous === null || previous.length !== target.length) {
@@ -147,7 +284,8 @@ export class LandmarkSmoother {
     const elapsed =
       this.lastTimestampMs === null ? SMOOTH_MAX_DT_MS : timestampMs - this.lastTimestampMs;
     const dt = Math.min(Math.max(elapsed, 0), SMOOTH_MAX_DT_MS);
-    const alpha = 1 - Math.exp(-dt / SMOOTH_TAU_MS);
+    const tau = smoothTauMs(shoulderMotion(previous, target));
+    const alpha = 1 - Math.exp(-dt / tau);
 
     const smoothed: Landmark[] = new Array(target.length);
     for (let i = 0; i < target.length; i++) {

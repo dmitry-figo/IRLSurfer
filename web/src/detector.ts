@@ -57,6 +57,25 @@ const SCALE_MAX_FACTOR = 2.0;
  * wobble fires a gesture.
  */
 const STILL_ABSORB_SEC = 1.2;
+/**
+ * Stillness threshold as a multiple of `jump_vel_thresh`, expressed in shoulder
+ * widths per second. The previous 0.5 factor (0.3 widths/s) sat inside the
+ * landmark jitter band (0.35-0.5 widths/s at 14 Hz), so the absorb timer kept
+ * resetting and a displaced pose stuck for tens of seconds.
+ */
+const QUIET_VEL_FACTOR = 1.25;
+/**
+ * Upper bound on normalized displacement. With a live shoulder width at the
+ * `min_shoulder_width` floor (0.14) a raw offset of half the frame would
+ * otherwise normalize to 3.5+ shoulder widths.
+ */
+const MAX_ABS_DISPLACEMENT = 2.5;
+/** Upper bound on the smoothed vertical velocity (shoulder widths / s). */
+const MAX_ABS_VELOCITY = 6.0;
+
+function clampAbs(value: number, limit: number): number {
+  return Math.max(-limit, Math.min(limit, value));
+}
 
 function mean(values: number[]): number {
   return values.reduce((a, b) => a + b, 0) / values.length;
@@ -112,6 +131,10 @@ export class GestureDetector {
   currentLane: number = 0; // -1: left, 0: center, +1: right
   lastDy: number = 0.0;
   lastVelY: number = 0.0;
+  /** Normalized lateral displacement actually used for lane decisions. */
+  lastDx: number = 0.0;
+  /** Shoulder-width divisor actually used to normalize `dx`/`dy`. */
+  lastNorm: number = 0.2;
   private _smoothedVelY: number = 0.0;
   private _lastTimestamp: number | null = null;
 
@@ -231,6 +254,8 @@ export class GestureDetector {
     this.currentLane = 0;
     this.lastDy = 0.0;
     this.lastVelY = 0.0;
+    this.lastDx = 0.0;
+    this.lastNorm = this.baseSw;
     this._smoothedVelY = 0.0;
     this.scaleSw = this.baseSw;
     this._verticalArmed = true;
@@ -329,6 +354,8 @@ export class GestureDetector {
       this.currentLane = 0;
       this.lastDy = 0.0;
       this.lastVelY = 0.0;
+      this.lastDx = 0.0;
+      this.lastNorm = this.baseSw;
       this._smoothedVelY = 0.0;
       this.scaleSw = this.baseSw;
       this._verticalArmed = true;
@@ -372,11 +399,15 @@ export class GestureDetector {
     const swMax = this.baseSw * SCALE_MAX_FACTOR;
     const norm = Math.min(Math.max(this.scaleSw, swMin), swMax);
 
-    // Displacements normalized by the current body scale
-    const dx = (shoulderX - this.baseShoulderX) / norm;
+    // Displacements normalized by the current body scale, clamped so a
+    // collapsed live width cannot inflate them without bound
+    const dx = clampAbs((shoulderX - this.baseShoulderX) / norm, MAX_ABS_DISPLACEMENT);
     // Upward motion: y decreases, so baseY - rawY > 0 (jump)
     // Downward motion: y increases, so baseY - rawY < 0 (duck)
-    const dy = (this.baseShoulderY - shoulderY) / norm;
+    const dy = clampAbs(
+      (this.baseShoulderY - shoulderY) / norm,
+      MAX_ABS_DISPLACEMENT,
+    );
     const previousDy = this.lastDy;
 
     // Vertical velocity, low-pass filtered in wall-clock time. Frame-to-frame
@@ -389,7 +420,7 @@ export class GestureDetector {
       const velAlpha = 1.0 - Math.exp(-velDt / VELOCITY_SMOOTH_TAU);
       this._smoothedVelY += velAlpha * (rawVelY - this._smoothedVelY);
     }
-    const velY = dt > 1e-4 ? this._smoothedVelY : 0.0;
+    const velY = dt > 1e-4 ? clampAbs(this._smoothedVelY, MAX_ABS_VELOCITY) : 0.0;
 
     // Velocity of the body itself (anchor motion), independent of the baseline
     // so that recentering cannot switch itself off by moving dy.
@@ -407,6 +438,8 @@ export class GestureDetector {
 
     this.lastDy = dy;
     this.lastVelY = velY;
+    this.lastDx = dx;
+    this.lastNorm = norm;
     this._lastTimestamp = timestamp;
 
     // 1. Lane detection with hysteresis
@@ -415,15 +448,20 @@ export class GestureDetector {
       events.push(ev);
     }
 
-    // 2. Jump detection. A strong displacement fires immediately; a marginal
-    // one needs the previous frame to back it up, so a single noisy frame
-    // cannot trigger a gesture. Both directions share one arming flag: while
-    // the player is still displaced the channel stays disarmed, so wobbling or
+    // 2. Vertical gestures. A frame that just moved the player sideways must
+    // not also fire JUMP/DUCK: a single noisy frame used to deliver both
+    // LANE_* and a vertical event at once (journal: 31 such pairs).
+    // Jump detection: a strong displacement fires immediately; a marginal one
+    // needs the previous frame to back it up, so a single noisy frame cannot
+    // trigger a gesture. Both directions share one arming flag: while the
+    // player is still displaced the channel stays disarmed, so wobbling or
     // dipping deeper in the same pose cannot fire again.
+    const laneFired = laneEvents.length > 0;
     const jumpConfirmed =
       dy >= this.config.jump_dy_thresh * GESTURE_STRONG_FACTOR ||
       previousDy >= this.config.jump_dy_thresh * GESTURE_CONFIRM_FACTOR;
     if (
+      !laneFired &&
       this._verticalArmed &&
       dy >= this.config.jump_dy_thresh &&
       jumpConfirmed &&
@@ -437,6 +475,7 @@ export class GestureDetector {
     }
     // 3. Duck detection
     else if (
+      !laneFired &&
       this._verticalArmed &&
       dy <= this.config.duck_dy_thresh &&
       (dy <= this.config.duck_dy_thresh * GESTURE_STRONG_FACTOR ||
@@ -459,9 +498,14 @@ export class GestureDetector {
     // 5. Dynamic recenter.
     //    Horizontal: only while standing in the centre lane, so a lane the
     //    player deliberately holds never becomes the new centre.
-    const verticalQuiet = Math.abs(anchorVelY) < this.jumpVelThresh * 0.5;
+    //    Stillness is measured in shoulder widths per second (the same units
+    //    as `jumpVelThresh`), and a long frame gap (skipped frames, a stalled
+    //    worker) counts as at most one normal frame instead of free stillness.
+    const bodyVelY = anchorVelY / norm;
+    const verticalQuiet =
+      Math.abs(bodyVelY) < this.jumpVelThresh * QUIET_VEL_FACTOR;
     if (verticalQuiet) {
-      this._verticalQuietTime += Math.max(dt, 0.0);
+      this._verticalQuietTime += Math.min(Math.max(dt, 0.0), RECENTER_MAX_DT);
     } else {
       this._verticalQuietTime = 0.0;
     }

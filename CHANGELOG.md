@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- **CV gesture channel (web)**: the shoulder-width gate no longer latches forever — rejected
+  frames are skipped instead of being re-emitted with a fresh timestamp, `rejected` is counted
+  per second (`rejectedTotal` is cumulative), and a width held implausible for 450 ms re-seats the
+  reference. `dx`/`dy`/`vel` are clamped (`|dx|,|dy| ≤ 2.5`, `|vel| ≤ 6`), stillness for
+  anti-sticking is measured in shoulder widths/s, and a frame that fires a lane gesture no longer
+  fires jump/duck. Losing the pose for 2 s auto-pauses the game with the «Поиск человека» badge
+  and resumes 0.5 s after the person is back (single dropped detections are tolerated).
+- Telemetry `[g]` gained `dt`, `rejWin`, `lsw` min/max window and one shared `dx`.
+- Tests: `tests/gestureStability.test.ts`, `tests/gesturePipeline.test.ts` (acceptance table).
+
+### Changed
+- **CV responsiveness (web)**: the landmark smoother is now motion-aware — the EMA time
+  constant drops from 80 ms to 20 ms while the shoulders really move, and a sustained move
+  (two same-direction samples) bypasses the 3-sample median, so a 250 ms jump is reported in
+  143–214 ms instead of 286 ms and soft jumps (0.27 shoulder widths) are no longer dropped;
+  a standing person keeps full smoothing (noise tests unchanged).
+- **Pose worker no longer idles between frames**: when a result arrives the next camera frame
+  is submitted immediately instead of waiting for the next animation frame (live GPU smoke:
+  18–20 → 27 FPS pose stream, `dt` 33–50 ms instead of 50–67 ms).
+- Tests: `tests/gestureLatency.test.ts` (delay budget at 14 Hz + spike/jitter immunity).
+
 ## [0.4.0] - 2026-10-21
 
 ### Added

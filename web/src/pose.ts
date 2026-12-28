@@ -170,6 +170,11 @@ export class PoseTracker {
             this.detectMsAvg =
               this.detectMsAvg === 0 ? msg.ms : this.detectMsAvg * 0.9 + msg.ms * 0.1;
           }
+          // Responsiveness: hand the next camera frame to the idle worker
+          // right away instead of waiting for the next animation frame. The
+          // wait cost up to 16 ms per inference cycle (a fifth of the cycle at
+          // 14 Hz), i.e. a stale frame reached the detector.
+          this.submitFrame(performance.now());
           return;
         }
         if (msg.type === 'error') {
@@ -333,37 +338,7 @@ export class PoseTracker {
     rawLandmarks: Landmark[] | null;
     updated: boolean;
   } {
-    const video = this.videoElement;
-    if (
-      video &&
-      !this.workerInFlight &&
-      !this.capturing &&
-      video.readyState >= 2 &&
-      video.currentTime !== this.lastVideoTime
-    ) {
-      this.lastVideoTime = video.currentTime;
-      this.capturing = true;
-      const submitTimestamp = timestampMs;
-      createImageBitmap(video)
-        .then((bitmap) => {
-          this.capturing = false;
-          const worker = this.worker;
-          if (!worker || !this.workerReady) {
-            bitmap.close();
-            return;
-          }
-          this.workerInFlight = true;
-          const request: PoseWorkerRequest = {
-            type: 'frame',
-            bitmap,
-            timestampMs: submitTimestamp,
-          };
-          worker.postMessage(request, [bitmap]);
-        })
-        .catch(() => {
-          this.capturing = false;
-        });
-    }
+    this.submitFrame(timestampMs);
 
     const pending = this.pendingResult;
     if (!pending) {
@@ -380,6 +355,42 @@ export class PoseTracker {
     }
     const frame = Frame.fromMediaPipe(smoothed, pending.timestampMs / 1000.0);
     return { frame, rawLandmarks: smoothed, updated: true };
+  }
+
+  /** Send the newest camera frame to the worker unless one is already in flight. */
+  private submitFrame(timestampMs: number): void {
+    const video = this.videoElement;
+    if (
+      !video ||
+      this.workerInFlight ||
+      this.capturing ||
+      video.readyState < 2 ||
+      video.currentTime === this.lastVideoTime
+    ) {
+      return;
+    }
+    this.lastVideoTime = video.currentTime;
+    this.capturing = true;
+    const submitTimestamp = timestampMs;
+    createImageBitmap(video)
+      .then((bitmap) => {
+        this.capturing = false;
+        const worker = this.worker;
+        if (!worker || !this.workerReady) {
+          bitmap.close();
+          return;
+        }
+        this.workerInFlight = true;
+        const request: PoseWorkerRequest = {
+          type: 'frame',
+          bitmap,
+          timestampMs: submitTimestamp,
+        };
+        worker.postMessage(request, [bitmap]);
+      })
+      .catch(() => {
+        this.capturing = false;
+      });
   }
 
   private detectSync(timestampMs: number): {
