@@ -9,6 +9,7 @@
 
 import { t } from './i18n';
 import { Skin, usesNewYearObstacles } from './skins';
+import { fxPalette } from './skinFx';
 import {
   TrackProjection,
   drawSnowfall,
@@ -115,6 +116,9 @@ export class GameState {
   ducksPerformed: number = 0;
   obstaclesCleared: number = 0;
   screenShake: number = 0;
+
+  // Visual skin: drives colors of popup labels and special effects
+  skin: Skin = 'classic';
 
   // Entities
   obstacles: Obstacle[] = [];
@@ -245,7 +249,7 @@ export class GameState {
     if (this.isGameOver || this.isPaused) return;
     this.isHoverboardActive = true;
     this.hoverboardRemainingSec = this.HOVERBOARD_DURATION;
-    this.spawnFloatingText(t('float.shield'), 0, -50, '#fbbf24', 18);
+    this.spawnFloatingText(t('float.shield'), 0, -50, fxPalette(this.skin).shieldLabel, 18);
   }
 
   addCombo(amount: number = 1): void {
@@ -255,7 +259,7 @@ export class GameState {
       this.maxCombo = this.combo;
     }
     if (this.combo >= 2) {
-      const colors = ['#38bdf8', '#fbbf24', '#f97316', '#34d399'];
+      const colors = fxPalette(this.skin).comboColors;
       const color = colors[(this.combo - 2) % colors.length];
       this.spawnFloatingText(t('float.combo', { combo: this.combo }), 0, -80, color, 20);
     }
@@ -411,7 +415,7 @@ export class GameState {
               shieldAbsorbed = true;
               this.screenShake = 0.5;
               this.createShieldAbsorptionParticles();
-              this.spawnFloatingText(t('float.deflect'), 0, -60, '#38bdf8', 18);
+              this.spawnFloatingText(t('float.deflect'), 0, -60, fxPalette(this.skin).deflectLabel, 18);
             } else {
               collision = true;
               this.isGameOver = true;
@@ -431,13 +435,13 @@ export class GameState {
         this.addCombo(1);
         if (obs.type === ObstacleType.LOW_HURDLE) {
           this.score += 30 * this.combo;
-          this.spawnFloatingText(t('float.cleanLeap'), 0, -60, '#38bdf8', 16);
+          this.spawnFloatingText(t('float.cleanLeap'), 0, -60, fxPalette(this.skin).cleanLeapLabel, 16);
         } else if (obs.type === ObstacleType.HIGH_BEAM) {
           this.score += 30 * this.combo;
-          this.spawnFloatingText(t('float.perfectTuck'), 0, -60, '#fbbf24', 16);
+          this.spawnFloatingText(t('float.perfectTuck'), 0, -60, fxPalette(this.skin).perfectTuckLabel, 16);
         } else if (obs.type === ObstacleType.TALL_BLOCK) {
           this.score += 40 * this.combo;
-          this.spawnFloatingText(t('float.sweetCarve'), 0, -60, '#f97316', 16);
+          this.spawnFloatingText(t('float.sweetCarve'), 0, -60, fxPalette(this.skin).sweetCarveLabel, 16);
         }
       }
 
@@ -462,7 +466,7 @@ export class GameState {
           const bonus = 50 * this.combo;
           this.score += bonus;
           this.createCoinParticles(coin.lane);
-          this.spawnFloatingText(`+${bonus}`, (coin.lane - this.currentLaneX) * 110, -45, '#fbbf24', 17);
+          this.spawnFloatingText(`+${bonus}`, (coin.lane - this.currentLaneX) * 110, -45, fxPalette(this.skin).coinLabel, 17);
         }
       }
 
@@ -505,7 +509,7 @@ export class GameState {
   }
 
   createShieldAbsorptionParticles(): void {
-    const colors = ['#bae6fd', '#38bdf8', '#fbbf24', '#ffffff', '#fed7aa'];
+    const colors = fxPalette(this.skin).shieldParticles;
     for (let i = 0; i < 45; i++) {
       const angle = (i / 45) * Math.PI * 2;
       const speed = 140 + Math.random() * 180;
@@ -523,7 +527,7 @@ export class GameState {
   }
 
   createCoinParticles(lane: Lane): void {
-    const colors = ['#fbbf24', '#fef08a', '#ffffff', '#f59e0b'];
+    const colors = fxPalette(this.skin).coinParticles;
     for (let i = 0; i < 14; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 60 + Math.random() * 80;
@@ -541,7 +545,7 @@ export class GameState {
   }
 
   createConfetti(): void {
-    const colors = ['#38bdf8', '#fbbf24', '#f97316', '#34d399', '#fed7aa', '#ffffff'];
+    const colors = fxPalette(this.skin).confettiColors;
     for (let i = 0; i < 80; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 110 + Math.random() * 220;
@@ -785,6 +789,7 @@ export class RunnerGame {
 
   /** Switch the visual skin live (classic beach / Christmas / Russian New Year). */
   setSkin(skin: Skin): void {
+    this.state.skin = skin;
     if (this._skin === skin) return;
     this._skin = skin;
     if (this._animationFrameId !== null) this.render();

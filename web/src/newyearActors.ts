@@ -97,7 +97,7 @@ export function drawNewYearGifts(
       const a = sparkleAngle + (s * Math.PI) / 2;
       const sx = cx + Math.cos(a) * glowR * 0.9;
       const sy = cy + Math.sin(a) * glowR * 0.62;
-      ctx.fillStyle = 'rgba(255, 236, 170, 0.9)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
       ctx.beginPath();
       ctx.arc(sx, sy, Math.max(1, 2.2 * sz), 0, Math.PI * 2);
       ctx.fill();
