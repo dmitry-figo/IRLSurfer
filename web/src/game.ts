@@ -8,7 +8,17 @@
  */
 
 import { t } from './i18n';
-import { Skin, usesNewYearObstacles } from './skins';
+import { Skin, isSkin, loadSkin, saveSkin, usesNewYearObstacles } from './skins';
+import {
+  HUD_H,
+  HUD_X,
+  HUD_Y,
+  drawSkinMenu,
+  drawSkinMenuButton,
+  hitSkinMenu,
+  hudScoreX,
+  skinMenuLayout,
+} from './skinMenu';
 import { fxPalette } from './skinFx';
 import {
   DefeatAnimation,
@@ -814,6 +824,7 @@ export class RunnerGame {
   readonly virtualHeight: number = 600;
   private dpr: number = 1;
   private _skin: Skin = 'classic';
+  private _skinMenuOpen: boolean = false;
 
   speedMultiplier: number = 1.0;
 
@@ -821,8 +832,18 @@ export class RunnerGame {
     return this._skin;
   }
 
-  /** Switch the visual skin live (classic beach / Christmas / Russian New Year). */
+  /** True while the skin dropdown under the scoreboard is open. */
+  get skinMenuOpen(): boolean {
+    return this._skinMenuOpen;
+  }
+
+  /**
+   * Switch the visual skin live and persist the choice. Skin management lives
+   * entirely in the game: the gesture/message controller knows nothing of it.
+   */
   setSkin(skin: Skin): void {
+    if (!isSkin(skin)) return;
+    saveSkin(skin);
     this.state.skin = skin;
     if (this._skin === skin) return;
     this._skin = skin;
@@ -870,6 +891,9 @@ export class RunnerGame {
     }
     this.ctx = context;
     this.state = new GameState();
+    // Restore the persisted skin: the game owns the whole skin lifecycle.
+    this._skin = loadSkin();
+    this.state.skin = this._skin;
     this.sounds = new SoundEffects();
     if (options?.soundEnabled !== undefined) {
       this.sounds.enabled = options.soundEnabled;
@@ -945,9 +969,40 @@ export class RunnerGame {
     });
   }
 
+  /** Convert a pointer event to virtual-canvas coordinates (800x600). */
+  private canvasPoint(ev: MouseEvent): { x: number; y: number } | null {
+    const rect =
+      typeof this.canvas.getBoundingClientRect === 'function'
+        ? this.canvas.getBoundingClientRect()
+        : null;
+    if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+    return {
+      x: ((ev.clientX - rect.left) / rect.width) * this.virtualWidth,
+      y: ((ev.clientY - rect.top) / rect.height) * this.virtualHeight,
+    };
+  }
+
   private bindCanvasEvents(): void {
     if (!this.canvas || typeof this.canvas.addEventListener !== 'function') return;
-    this.canvas.addEventListener('click', () => {
+    this.canvas.addEventListener('click', (ev: MouseEvent) => {
+      // Skin hat button in the scoreboard bar and its dropdown menu
+      const point = this.canvasPoint(ev);
+      if (point) {
+        const hit = hitSkinMenu(skinMenuLayout(), point.x, point.y);
+        if (hit?.kind === 'button') {
+          this._skinMenuOpen = !this._skinMenuOpen;
+          return;
+        }
+        if (hit?.kind === 'item') {
+          this._skinMenuOpen = false;
+          this.setSkin(hit.skin);
+          return;
+        }
+        if (this._skinMenuOpen) {
+          this._skinMenuOpen = false;
+          return;
+        }
+      }
       if (this.state.isGameOver && showsScorePanel(this.state.defeatElapsed)) {
         this.state.restart();
       }
@@ -1278,6 +1333,9 @@ export class RunnerGame {
     if (this.state.isGameOver && showsScorePanel(this.state.defeatElapsed)) {
       this.drawGameOver(ctx, w, h);
     }
+
+    // 10. Skin dropdown (always on top of the scene and the summary overlay)
+    drawSkinMenu(ctx, skinMenuLayout(), this._skin, this._skinMenuOpen);
 
     ctx.restore();
   }
@@ -2630,9 +2688,9 @@ export class RunnerGame {
 
     // Floating Frosted Sea-Glass Top Header Bar
     const hudW = w - 32;
-    const hudH = 50;
-    const hudX = 16;
-    const hudY = 12;
+    const hudH = HUD_H;
+    const hudX = HUD_X;
+    const hudY = HUD_Y;
 
     ctx.fillStyle = 'rgba(8, 19, 37, 0.88)';
     this.drawRoundedRect(ctx, hudX, hudY, hudW, hudH, 12);
@@ -2646,11 +2704,15 @@ export class RunnerGame {
     ctx.stroke();
     ctx.shadowBlur = 0;
 
+    // Skin switcher: hat button of the active character on the left of the bar
+    const menuLayout = skinMenuLayout();
+    drawSkinMenuButton(ctx, this._skin, menuLayout.button, this._skinMenuOpen);
+
     // Dynamic Spacing Calculation with modern typography
     ctx.font = 'bold 18px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
     const scoreText = t('hud.score', { score: Math.floor(this.state.score) });
     const scoreWidth = ctx.measureText ? ctx.measureText(scoreText).width : 100;
-    const scoreX = hudX + 18;
+    const scoreX = hudScoreX(menuLayout);
 
     // Score display
     ctx.fillStyle = '#f8fafc';

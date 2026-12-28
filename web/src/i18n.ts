@@ -49,27 +49,10 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
     ru: 'При запуске сразу открывает панель камеры на весь экран, затем после калибровки — игру. Состояние запоминается.',
     en: 'On launch, opens the camera panel full screen, then the game after calibration. The choice is remembered.',
   },
-  'settings.skin': {
-    ru: 'Скин',
-    en: 'Skin',
-  },
-  'settings.skinHint': {
-    ru: 'Калифорнийский пляж, католическое Рождество, русский Новый год или Зимний снеговик. Выбор запоминается.',
-    en: 'California beach, Catholic Christmas, Russian New Year or Winter Snowman. The choice is remembered.',
-  },
   'skin.classic': { ru: 'Калифорния', en: 'California' },
   'skin.christmas': { ru: 'Рождество', en: 'Christmas' },
   'skin.newyear': { ru: 'Новый год', en: 'New Year' },
   'skin.winter': { ru: 'Зима', en: 'Winter' },
-  'dock.skin': { ru: 'Скин', en: 'Skin' },
-  'dock.skinTitle': {
-    ru: 'Переключить скин: Пляж / Рождество / Новый год / Зима',
-    en: 'Toggle skin: Beach / Christmas / New Year / Winter',
-  },
-  'dock.skinAria': {
-    ru: 'Переключить скин (Пляж / Рождество / Новый год / Зима)',
-    en: 'Toggle skin (Beach / Christmas / New Year / Winter)',
-  },
 
   // --- Command dock -------------------------------------------------------
   'dock.aria': { ru: 'Панель управления игрой', en: 'Game Command Dock' },
