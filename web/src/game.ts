@@ -2716,8 +2716,8 @@ export class RunnerGame {
     ctx.textAlign = 'left';
     ctx.fillText(scoreText, scoreX, hudY + 31);
 
-    // Starfish collectibles (dynamically placed past score)
-    const starfishText = t('hud.starfish', { coins: this.state.coins });
+    // Collectible prizes (dynamically placed past score)
+    const starfishText = t('hud.prizes', { coins: this.state.coins });
     const starfishWidth = ctx.measureText ? ctx.measureText(starfishText).width : 120;
     const starfishX = scoreX + scoreWidth + 24;
 

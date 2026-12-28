@@ -283,7 +283,7 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
   // --- Game canvas HUD ----------------------------------------------------
   'hud.skin': { ru: 'Скин', en: 'Skin' },
   'hud.score': { ru: 'СЧЁТ: {score}', en: 'SCORE: {score}' },
-  'hud.starfish': { ru: '★ ЗВЁЗДЫ: {coins}', en: '★ STARFISH: {coins}' },
+  'hud.prizes': { ru: '★ ПРИЗЫ: {coins}', en: '★ PRIZES: {coins}' },
   'hud.best': { ru: 'РЕКОРД: {best}', en: 'BEST: {best}' },
   'hud.combo': { ru: 'СЕРИЯ x{combo}!', en: 'SWELL x{combo}!' },
   'hud.superSurfActive': { ru: 'СУПЕР-СЁРФ АКТИВЕН', en: 'SUPER-SURF ACTIVE' },
