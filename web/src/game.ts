@@ -9,8 +9,23 @@
 
 import { t } from './i18n';
 import { Skin, usesNewYearObstacles } from './skins';
-import { TrackProjection, drawSnowfall, drawWinterSky, drawWinterTrack } from './winter';
+import {
+  TrackProjection,
+  drawSnowfall,
+  drawWinterSky,
+  drawWinterTrack,
+  trackProjectX,
+  trackProjectY,
+  trackScale,
+} from './winter';
 import { drawSantaPlayer, drawWinterObstacles, drawWinterOrnaments } from './winterActors';
+import { drawAuroraSky, drawNorthernVillage } from './winterVillage';
+import {
+  drawSnowmanCollectibles,
+  drawSnowmanObstacles,
+  drawSnowmanPlayer,
+  drawSnowWilds,
+} from './snowmanActors';
 import { drawMoscowOnSevenHills, drawNewYearSky } from './newyear';
 import { drawDedMorozPlayer, drawNewYearGifts } from './newyearActors';
 
@@ -976,6 +991,7 @@ export class RunnerGame {
       const proj: TrackProjection = {
         x: (lane, z, ww, vx) => this.getTrackX(lane, z, ww, vx),
         y: (z, hh, hy) => this.getTrackY(z, hh, hy),
+        scale: (z) => this.getTrackScale(z),
       };
       // 1. Winter night sky, moon, snowy hills & distant Christmas town
       drawWinterSky(ctx, w, horizonY, now, -this.state.currentLaneX * 12);
@@ -1004,6 +1020,7 @@ export class RunnerGame {
       const proj: TrackProjection = {
         x: (lane, z, ww, vx) => this.getTrackX(lane, z, ww, vx),
         y: (z, hh, hy) => this.getTrackY(z, hh, hy),
+        scale: (z) => this.getTrackScale(z),
       };
       // 1. Festive night sky with salute bursts
       drawNewYearSky(ctx, w, horizonY, now, -this.state.currentLaneX * 12);
@@ -1011,8 +1028,8 @@ export class RunnerGame {
       // 2. Snowy Moscow on seven hills: Kremlin, Spasskaya tower, onion domes
       drawMoscowOnSevenHills(ctx, w, horizonY, now, -this.state.currentLaneX * 12);
 
-      // 3. Snow-covered three-lane track, meadows, forests & lanterns
-      drawWinterTrack(ctx, w, h, horizonY, vanishX, now, this._trackOffset, proj);
+      // 3. Snowy three-lane track, meadows & forests (no lanterns in New Year)
+      drawWinterTrack(ctx, w, h, horizonY, vanishX, now, this._trackOffset, proj, false);
 
       // 4. Wrapped gift collectibles
       drawNewYearGifts(ctx, w, h, horizonY, vanishX, now, this.state.coinsList, proj);
@@ -1040,6 +1057,43 @@ export class RunnerGame {
       drawSnowfall(ctx, w, h, now);
 
       // 9. Floating popups
+      this.drawFloatingTexts(ctx, w, h, horizonY, vanishX);
+    } else if (this._skin === 'winter') {
+      const proj: TrackProjection = {
+        x: (lane, z, ww, vx) => this.getTrackX(lane, z, ww, vx),
+        y: (z, hh, hy) => this.getTrackY(z, hh, hy),
+        scale: (z) => this.getTrackScale(z),
+      };
+      // 1. Polar aurora night sky
+      drawAuroraSky(ctx, w, horizonY, now, -this.state.currentLaneX * 12);
+
+      // 2. Northern Russian village on three hills: church with onion domes,
+      //    warm cozy houses, chimney smoke, well, woman with a yoke, kids on the pond
+      drawNorthernVillage(ctx, w, horizonY, now, -this.state.currentLaneX * 12);
+
+      // 3. Snowy three-lane track, meadows & forests (no lanterns in Winter)
+      drawWinterTrack(ctx, w, h, horizonY, vanishX, now, this._trackOffset, proj, false);
+
+      // 4. Sparkling snowdrifts near the frame edges & marsh cattails
+      drawSnowWilds(ctx, w, h, horizonY, vanishX, now, this._trackOffset, proj);
+
+      // 5. Snowman collectibles: mitten, pom-pom beanie and sock
+      drawSnowmanCollectibles(ctx, w, h, horizonY, vanishX, now, this.state.coinsList, proj);
+
+      // 6. Winter obstacles: snow boulders to jump, semicircular ice-brick gates to duck,
+      //    wind-bent pines to dodge
+      drawSnowmanObstacles(ctx, w, h, horizonY, vanishX, now, this.state.obstacles, proj);
+
+      // 7. Snowman in a scarf, compact black Miami sunglasses and knitted SPORT hat
+      drawSnowmanPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj);
+
+      // 8. Snow spray / confetti particles
+      this.drawParticles(ctx, w, h, horizonY, vanishX);
+
+      // 9. Falling snow over the scene
+      drawSnowfall(ctx, w, h, now);
+
+      // 10. Floating popups
       this.drawFloatingTexts(ctx, w, h, horizonY, vanishX);
     } else {
       // 1. Warm Golden Hour California Sky, Mountains, Palms & Sun
@@ -1256,18 +1310,15 @@ export class RunnerGame {
   }
 
   private getTrackX(lane: number, z: number, w: number, vanishX: number): number {
-    const bottomTrackHalfWidth = w * 0.42;
-    const topTrackHalfWidth = w * 0.045;
-    const trackHalfWidth =
-      topTrackHalfWidth + (bottomTrackHalfWidth - topTrackHalfWidth) * z;
-    const laneWidth = (trackHalfWidth * 2) / 3;
-
-    return vanishX + lane * laneWidth;
+    return trackProjectX(lane, z, w, vanishX);
   }
 
   private getTrackY(z: number, h: number, horizonY: number): number {
-    const depth = Math.pow(z, 1.85);
-    return horizonY + (h - horizonY) * depth;
+    return trackProjectY(z, h, horizonY);
+  }
+
+  private getTrackScale(z: number): number {
+    return trackScale(z);
   }
 
   private drawTrack(
@@ -1514,9 +1565,10 @@ export class RunnerGame {
 
       const cx = this.getTrackX(coin.lane, coin.z, w, vanishX);
       const groundY = this.getTrackY(coin.z, h, horizonY);
-      const floatOffset = Math.sin(now * 0.005 + coin.id * 1.5) * (4 * coin.z);
-      const cy = groundY - 20 * coin.z + floatOffset;
-      const radius = Math.max(4.5, 17 * coin.z);
+      const s = this.getTrackScale(coin.z);
+      const floatOffset = Math.sin(now * 0.005 + coin.id * 1.5) * (4 * s);
+      const cy = groundY - 20 * s + floatOffset;
+      const radius = Math.max(4.5, 17 * s);
 
       // 3D spin rotation
       const spinAngle = now * 0.0045 + coin.id * 1.2;
@@ -1528,7 +1580,7 @@ export class RunnerGame {
 
       // Ambient occlusion drop shadow on boardwalk
       ctx.fillStyle = 'rgba(60, 35, 15, 0.45)';
-      this.drawStarShape(ctx, 4 * coin.z, radius * 1.05, radius * 0.5);
+      this.drawStarShape(ctx, 4 * s, radius * 1.05, radius * 0.5);
       ctx.fill();
 
       // Shaded 3D golden starfish body
@@ -1538,7 +1590,7 @@ export class RunnerGame {
       starGrad.addColorStop(1.0, '#d97706'); // Deep amber edges
       ctx.fillStyle = starGrad;
       ctx.shadowColor = '#f59e0b';
-      ctx.shadowBlur = 10 * coin.z;
+      ctx.shadowBlur = 10 * s;
       this.drawStarShape(ctx, 0, radius, radius * 0.48);
       ctx.fill();
 
@@ -1551,20 +1603,20 @@ export class RunnerGame {
       // Center starfish nodule
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(0, 0, Math.max(1, 2.5 * coin.z), 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(1, 2.5 * s), 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
       // Animated specular glint sparkles
       const sparkleAngle = now * 0.004 + coin.id;
       const sRadius = radius * 1.25;
-      for (let s = 0; s < 3; s++) {
-        const a = sparkleAngle + (s * Math.PI * 2) / 3;
+      for (let s2 = 0; s2 < 3; s2++) {
+        const a = sparkleAngle + (s2 * Math.PI * 2) / 3;
         const sx = cx + Math.cos(a) * sRadius * 0.8;
         const sy = cy + Math.sin(a) * sRadius * 0.5;
         ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
         ctx.beginPath();
-        ctx.arc(sx, sy, Math.max(1, 2 * coin.z), 0, Math.PI * 2);
+        ctx.arc(sx, sy, Math.max(1, 2 * s), 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -1604,17 +1656,18 @@ export class RunnerGame {
 
       const cx = this.getTrackX(obs.lane, obs.z, w, vanishX);
       const groundY = this.getTrackY(obs.z, h, horizonY);
-      const width = Math.max(10, (w * 0.24) * obs.z);
+      const s = this.getTrackScale(obs.z);
+      const width = Math.max(10, (w * 0.24) * s);
 
       switch (obs.type) {
         case ObstacleType.HIGH_BEAM: {
           // Beach Canopy Umbrella Awning / Hanging "SURF SHACK" sign (Must duck)
-          const beamY = groundY - Math.max(24, 70 * obs.z);
-          const awningH = Math.max(8, 26 * obs.z);
+          const beamY = groundY - Math.max(24, 70 * s);
+          const awningH = Math.max(8, 26 * s);
 
           // Support bamboo/weathered cedar poles with rope bindings
           ctx.strokeStyle = '#78350f';
-          ctx.lineWidth = Math.max(1.8, 4 * obs.z);
+          ctx.lineWidth = Math.max(1.8, 4 * s);
           ctx.beginPath();
           ctx.moveTo(cx - width * 0.5, groundY);
           ctx.lineTo(cx - width * 0.5, beamY);
@@ -1624,11 +1677,11 @@ export class RunnerGame {
 
           // Rope bindings on poles
           ctx.strokeStyle = '#fbbf24';
-          ctx.lineWidth = Math.max(1, 2 * obs.z);
+          ctx.lineWidth = Math.max(1, 2 * s);
           for (const px of [cx - width * 0.5, cx + width * 0.5]) {
             ctx.beginPath();
-            ctx.moveTo(px - 3 * obs.z, beamY + 6 * obs.z);
-            ctx.lineTo(px + 3 * obs.z, beamY + 6 * obs.z);
+            ctx.moveTo(px - 3 * s, beamY + 6 * s);
+            ctx.lineTo(px + 3 * s, beamY + 6 * s);
             ctx.stroke();
           }
 
@@ -1647,13 +1700,13 @@ export class RunnerGame {
           }
 
           // Weathered timber hanging "SURF SHACK" wooden sign
-          const signH = Math.max(6, 18 * obs.z);
-          const signY = beamY + awningH + 4 * obs.z;
+          const signH = Math.max(6, 18 * s);
+          const signY = beamY + awningH + 4 * s;
           const signW = width * 0.82;
 
           // Iron chain links holding the sign
           ctx.strokeStyle = '#475569';
-          ctx.lineWidth = Math.max(1, 1.8 * obs.z);
+          ctx.lineWidth = Math.max(1, 1.8 * s);
           ctx.beginPath();
           ctx.moveTo(cx - signW * 0.35, beamY + awningH);
           ctx.lineTo(cx - signW * 0.35, signY);
@@ -1673,7 +1726,7 @@ export class RunnerGame {
           // "SURF SHACK ▼ DUCK ▼" tag
           if (obs.z > 0.32) {
             ctx.fillStyle = '#fef08a';
-            ctx.font = `bold ${Math.floor(10.5 * obs.z)}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
+            ctx.font = `bold ${Math.floor(10.5 * s)}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
             ctx.textAlign = 'center';
             ctx.fillText(t('obs.shackSign'), cx, signY + signH * 0.72);
           }
@@ -1682,20 +1735,20 @@ export class RunnerGame {
 
         case ObstacleType.LOW_HURDLE: {
           // Sun-bleached driftwood log & beach volleyball net (Must jump over)
-          const hurdleH = Math.max(8, 29 * obs.z);
+          const hurdleH = Math.max(8, 29 * s);
 
           // Weathered volleyball driftwood posts on sides
           ctx.fillStyle = '#6b421a';
-          const postW = Math.max(2.5, 6 * obs.z);
-          ctx.fillRect(cx - width * 0.5, groundY - hurdleH - 5 * obs.z, postW, hurdleH + 5 * obs.z);
-          ctx.fillRect(cx + width * 0.5 - postW, groundY - hurdleH - 5 * obs.z, postW, hurdleH + 5 * obs.z);
+          const postW = Math.max(2.5, 6 * s);
+          ctx.fillRect(cx - width * 0.5, groundY - hurdleH - 5 * s, postW, hurdleH + 5 * s);
+          ctx.fillRect(cx + width * 0.5 - postW, groundY - hurdleH - 5 * s, postW, hurdleH + 5 * s);
 
           // Flutter ribbons on top of posts
           ctx.fillStyle = '#f43f5e';
           ctx.beginPath();
-          ctx.moveTo(cx - width * 0.5, groundY - hurdleH - 5 * obs.z);
-          ctx.lineTo(cx - width * 0.5 - 6 * obs.z, groundY - hurdleH - 8 * obs.z);
-          ctx.lineTo(cx - width * 0.5, groundY - hurdleH - 2 * obs.z);
+          ctx.moveTo(cx - width * 0.5, groundY - hurdleH - 5 * s);
+          ctx.lineTo(cx - width * 0.5 - 6 * s, groundY - hurdleH - 8 * s);
+          ctx.lineTo(cx - width * 0.5, groundY - hurdleH - 2 * s);
           ctx.fill();
 
           // Beach Volleyball Net Mesh with translucent braided netting
@@ -1706,7 +1759,7 @@ export class RunnerGame {
           ctx.strokeStyle = 'rgba(203, 213, 225, 0.65)';
           ctx.lineWidth = 0.8;
           ctx.beginPath();
-          const meshSpacing = Math.max(4, 8 * obs.z);
+          const meshSpacing = Math.max(4, 8 * s);
           for (let mx = cx - width * 0.45; mx < cx + width * 0.45; mx += meshSpacing) {
             ctx.moveTo(mx, groundY - hurdleH);
             ctx.lineTo(mx, groundY - hurdleH * 0.22);
@@ -1715,16 +1768,16 @@ export class RunnerGame {
 
           // Top tape banner in warm coastal coral
           ctx.fillStyle = '#fb7185';
-          ctx.fillRect(cx - width * 0.5, groundY - hurdleH - 2 * obs.z, width, Math.max(2.5, 5.5 * obs.z));
+          ctx.fillRect(cx - width * 0.5, groundY - hurdleH - 2 * s, width, Math.max(2.5, 5.5 * s));
 
           // Driftwood log on boardwalk base
           ctx.fillStyle = '#854d0e';
-          this.drawRoundedRect(ctx, cx - width * 0.48, groundY - 6.5 * obs.z, width * 0.96, 6.5 * obs.z, 3);
+          this.drawRoundedRect(ctx, cx - width * 0.48, groundY - 6.5 * s, width * 0.96, 6.5 * s, 3);
           ctx.fill();
 
           if (obs.z > 0.32) {
             ctx.fillStyle = '#fef08a';
-            ctx.font = `bold ${Math.floor(10.5 * obs.z)}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
+            ctx.font = `bold ${Math.floor(10.5 * s)}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
             ctx.textAlign = 'center';
             ctx.fillText(t('obs.leapSign'), cx, groundY - hurdleH - 9);
           }
@@ -1733,7 +1786,7 @@ export class RunnerGame {
 
         case ObstacleType.TALL_BLOCK: {
           // Lifeguard Rescue Stand & Vintage Surfboards (Must switch lane)
-          const blockH = Math.max(18, 82 * obs.z);
+          const blockH = Math.max(18, 82 * s);
 
           // Elevated Lifeguard observation tower (Santa Monica white clapboard with Pacific blue trim)
           ctx.fillStyle = '#f8fafc';
@@ -1741,7 +1794,7 @@ export class RunnerGame {
           ctx.fill();
 
           ctx.strokeStyle = '#0284c7';
-          ctx.lineWidth = Math.max(1.5, 3 * obs.z);
+          ctx.lineWidth = Math.max(1.5, 3 * s);
           this.drawRoundedRect(ctx, cx - width * 0.44, groundY - blockH, width * 0.88, blockH, 4);
           ctx.stroke();
 
@@ -1753,7 +1806,7 @@ export class RunnerGame {
           ctx.fill();
 
           // Red Lifeguard Cross
-          const crossSize = Math.max(4, 15 * obs.z);
+          const crossSize = Math.max(4, 15 * s);
           const crossY = groundY - blockH * 0.42;
           ctx.fillStyle = '#ef4444';
           ctx.fillRect(cx - crossSize * 0.5, crossY - crossSize * 0.16, crossSize, crossSize * 0.32);
@@ -1761,11 +1814,11 @@ export class RunnerGame {
 
           // Orange rescue can / torpedo buoy hanging on right side
           ctx.fillStyle = '#f97316';
-          this.drawRoundedRect(ctx, cx + width * 0.32, groundY - blockH * 0.65, Math.max(3, 7 * obs.z), Math.max(6, 16 * obs.z), 2);
+          this.drawRoundedRect(ctx, cx + width * 0.32, groundY - blockH * 0.65, Math.max(3, 7 * s), Math.max(6, 16 * s), 2);
           ctx.fill();
 
           // Leaning colorful retro surfboards against the tower
-          const boardW = Math.max(3, 8 * obs.z);
+          const boardW = Math.max(3, 8 * s);
           const boardH = blockH * 0.72;
 
           // Left surfboard (Pacific Teal with gold stripe)
@@ -1782,7 +1835,7 @@ export class RunnerGame {
 
           if (obs.z > 0.32) {
             ctx.fillStyle = '#0369a1';
-            ctx.font = `bold ${Math.floor(11 * obs.z)}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
+            ctx.font = `bold ${Math.floor(11 * s)}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
             ctx.textAlign = 'center';
             ctx.fillText(t('obs.carveSign'), cx, groundY - blockH - 8);
           }

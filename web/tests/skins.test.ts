@@ -58,10 +58,11 @@ describe('Skins', () => {
     expect(loadSkin(store)).toBe('classic');
   });
 
-  it('cycles classic -> christmas -> newyear -> classic', () => {
+  it('cycles classic -> christmas -> newyear -> winter -> classic', () => {
     expect(nextSkin('classic')).toBe('christmas');
     expect(nextSkin('christmas')).toBe('newyear');
-    expect(nextSkin('newyear')).toBe('classic');
+    expect(nextSkin('newyear')).toBe('winter');
+    expect(nextSkin('winter')).toBe('classic');
   });
 
   it('loads and persists the Russian New Year skin', () => {
@@ -72,14 +73,23 @@ describe('Skins', () => {
     expect(loadSkin(store)).toBe('newyear');
   });
 
+  it('loads and persists the Winter snowman skin', () => {
+    expect(loadSkin(memoryStorage({ [SKIN_KEY]: 'winter' }))).toBe('winter');
+    const store = memoryStorage();
+    saveSkin('winter', store);
+    expect(store.data[SKIN_KEY]).toBe('winter');
+    expect(loadSkin(store)).toBe('winter');
+  });
+
   it('maps each skin to its badge emoji', () => {
     expect(skinIcon('classic')).toBe('🏖️');
     expect(skinIcon('christmas')).toBe('🎄');
     expect(skinIcon('newyear')).toBe('🎆');
+    expect(skinIcon('winter')).toBe('⛄');
   });
 
   it('validates skin ids', () => {
-    const valid: Skin[] = ['classic', 'christmas', 'newyear'];
+    const valid: Skin[] = ['classic', 'christmas', 'newyear', 'winter'];
     expect(valid.every(isSkin)).toBe(true);
     expect(isSkin('summer')).toBe(false);
     expect(isSkin(null)).toBe(false);

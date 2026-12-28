@@ -7,7 +7,83 @@
 export interface TrackProjection {
   x(lane: number, z: number, w: number, vanishX: number): number;
   y(z: number, h: number, horizonY: number): number;
+  /** Perspective size scale for objects at track depth z (defaults to z). */
+  scale?(z: number): number;
 }
+
+export const TRACK_DEPTH_POWER = 1.85;
+export const TRACK_TOP_HALF_WIDTH = 0.045;
+export const TRACK_BOTTOM_HALF_WIDTH = 0.42;
+
+/**
+ * Screen-space depth fraction t = (screenY - horizon) / (h - horizon).
+ * Both the screen Y and the lane width depend on this single parameter, so a
+ * point moving straight down its lane keeps a straight screen trajectory and
+ * grows exactly as its lane widens.
+ */
+export function trackDepth(z: number): number {
+  return Math.pow(Math.max(0, z), TRACK_DEPTH_POWER);
+}
+
+export function trackProjectY(z: number, h: number, horizonY: number): number {
+  return horizonY + (h - horizonY) * trackDepth(z);
+}
+
+/** Lane width at depth z relative to the full near-field lane width. */
+export function trackScale(z: number): number {
+  const t = trackDepth(z);
+  return (
+    (TRACK_TOP_HALF_WIDTH +
+      (TRACK_BOTTOM_HALF_WIDTH - TRACK_TOP_HALF_WIDTH) * t) /
+    TRACK_BOTTOM_HALF_WIDTH
+  );
+}
+
+export function trackProjectX(
+  lane: number,
+  z: number,
+  w: number,
+  vanishX: number,
+): number {
+  const bottomTrackHalfWidth = w * TRACK_BOTTOM_HALF_WIDTH;
+  const topTrackHalfWidth = w * TRACK_TOP_HALF_WIDTH;
+  const t = trackDepth(z);
+  const trackHalfWidth =
+    topTrackHalfWidth + (bottomTrackHalfWidth - topTrackHalfWidth) * t;
+  const laneWidth = (trackHalfWidth * 2) / 3;
+  return vanishX + lane * laneWidth;
+}
+
+/** Perspective size scale at depth z; falls back to z for minimal projections. */
+export function depthScale(proj: TrackProjection, z: number): number {
+  return proj.scale ? proj.scale(z) : z;
+}
+
+/** Lateral offset (px from the track edge) of the forest rows. */
+export function treeLateralOffset(z: number, w: number, far = false): number {
+  return far ? w * 0.15 * z + 44 * z + 22 : w * 0.05 * z + 20 * z + 10;
+}
+
+export function treeSize(z: number, far = false): number {
+  return far ? 22 + 94 * z : 26 + 118 * z;
+}
+
+/** Marsh reeds: smaller than every tree and set well outside the tree rows. */
+export function reedLateralOffset(z: number, w: number): number {
+  return w * 0.3 * z + 96 * z + 78;
+}
+
+export function reedSize(z: number): number {
+  return 8 + 42 * z;
+}
+
+/** Snowdrifts: parked beyond the reeds on the free space near the frame edges. */
+export function moundLateralOffset(z: number, w: number): number {
+  return reedLateralOffset(z, w) + w * 0.12 * z + 40 * z + 26;
+}
+
+/** Slow, calm reed sway (radians per millisecond): no flicker or jitter. */
+export const REED_SWAY_SPEED = 0.00055;
 
 export const SNOWFLAKE_COUNT = 70;
 
@@ -303,6 +379,7 @@ export function drawWinterTrack(
   now: number,
   trackOffset: number,
   proj: TrackProjection,
+  lanterns = true,
 ): void {
   // 1. Moonlit snow-covered meadow base
   const ground = ctx.createLinearGradient(0, horizonY, 0, h);
@@ -422,14 +499,14 @@ export function drawWinterTrack(
     const groundY = proj.y(z, h, horizonY);
     for (const side of [-1, 1] as const) {
       const bx = proj.x(side * 1.5, z, w, vanishX);
-      const nearX = bx + side * (20 * z + w * 0.05 * z + 10);
+      const nearX = bx + side * treeLateralOffset(z, w, false);
       if (nearX > -60 && nearX < w + 60) {
-        trees.push({ x: nearX, y: groundY + 2, size: 26 + 118 * z });
+        trees.push({ x: nearX, y: groundY + 2, size: treeSize(z, false) });
       }
       if (z > 0.18) {
-        const farX = bx + side * (w * 0.15 * z + 44 * z + 22);
+        const farX = bx + side * treeLateralOffset(z, w, true);
         if (farX > -60 && farX < w + 60) {
-          trees.push({ x: farX, y: groundY + 4, size: 22 + 94 * z });
+          trees.push({ x: farX, y: groundY + 4, size: treeSize(z, true) });
         }
       }
     }
@@ -445,7 +522,8 @@ export function drawWinterTrack(
     drawPine(ctx, tree.x, tree.y, tree.size, 1);
   }
 
-  // 8. Warm glowing lantern posts flanking the track
+  // 8. Warm glowing lantern posts flanking the track (optional per skin)
+  if (!lanterns) return;
   const lamps: Array<{ x: number; y: number; z: number }> = [];
   for (let i = 0; i < 4; i++) {
     const zNorm = ((i + trackOffset * 1.35) % 4) / 4;

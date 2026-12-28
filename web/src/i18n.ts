@@ -54,20 +54,21 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
     en: 'Skin',
   },
   'settings.skinHint': {
-    ru: 'Калифорнийский пляж, католическое Рождество или русский Новый год. Выбор запоминается.',
-    en: 'California beach, Catholic Christmas or Russian New Year. The choice is remembered.',
+    ru: 'Калифорнийский пляж, католическое Рождество, русский Новый год или Зимний снеговик. Выбор запоминается.',
+    en: 'California beach, Catholic Christmas, Russian New Year or Winter Snowman. The choice is remembered.',
   },
   'skin.classic': { ru: 'Калифорния', en: 'California' },
   'skin.christmas': { ru: 'Рождество', en: 'Christmas' },
   'skin.newyear': { ru: 'Новый год', en: 'New Year' },
+  'skin.winter': { ru: 'Зима', en: 'Winter' },
   'dock.skin': { ru: 'Скин', en: 'Skin' },
   'dock.skinTitle': {
-    ru: 'Переключить скин: Пляж / Рождество / Новый год',
-    en: 'Toggle skin: Beach / Christmas / New Year',
+    ru: 'Переключить скин: Пляж / Рождество / Новый год / Зима',
+    en: 'Toggle skin: Beach / Christmas / New Year / Winter',
   },
   'dock.skinAria': {
-    ru: 'Переключить скин (Пляж / Рождество / Новый год)',
-    en: 'Toggle skin (Beach / Christmas / New Year)',
+    ru: 'Переключить скин (Пляж / Рождество / Новый год / Зима)',
+    en: 'Toggle skin (Beach / Christmas / New Year / Winter)',
   },
 
   // --- Command dock -------------------------------------------------------

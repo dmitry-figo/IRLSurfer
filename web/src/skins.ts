@@ -5,13 +5,13 @@
 
 import { StorageLike } from './startupFlow';
 
-export type Skin = 'classic' | 'christmas' | 'newyear';
+export type Skin = 'classic' | 'christmas' | 'newyear' | 'winter';
 
 export const SKIN_KEY = 'irlsurfer_skin';
-export const ALL_SKINS: Skin[] = ['classic', 'christmas', 'newyear'];
+export const ALL_SKINS: Skin[] = ['classic', 'christmas', 'newyear', 'winter'];
 
 export function isSkin(value: unknown): value is Skin {
-  return value === 'classic' || value === 'christmas' || value === 'newyear';
+  return value === 'classic' || value === 'christmas' || value === 'newyear' || value === 'winter';
 }
 
 function safeLocalStorage(): StorageLike | null {
@@ -45,7 +45,7 @@ export function saveSkin(skin: Skin, storage?: StorageLike | null): void {
   }
 }
 
-/** Cycles classic → christmas → newyear → classic. */
+/** Cycles classic → christmas → newyear → winter → classic. */
 export function nextSkin(skin: Skin): Skin {
   const index = ALL_SKINS.indexOf(skin);
   return ALL_SKINS[(index + 1) % ALL_SKINS.length];
@@ -55,6 +55,7 @@ export function nextSkin(skin: Skin): Skin {
 export function skinIcon(skin: Skin): string {
   if (skin === 'christmas') return '🎄';
   if (skin === 'newyear') return '🎆';
+  if (skin === 'winter') return '⛄';
   return '🏖️';
 }
 

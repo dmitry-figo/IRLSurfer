@@ -3,7 +3,7 @@
  * Ded Moroz (Father Frost) riding a snowboard with a staff and snow spray.
  */
 
-import { TrackProjection } from './winter';
+import { TrackProjection, depthScale } from './winter';
 import { WinterCoin, WinterPlayer, roundedRect } from './winterActors';
 
 /** Wrapped gift palettes: [light, body, dark] + shared golden ribbon. */
@@ -32,9 +32,10 @@ export function drawNewYearGifts(
     if (coin.collected || coin.z < 0.05 || coin.z > 1.05) continue;
     const cx = proj.x(coin.lane, coin.z, w, vanishX);
     const groundY = proj.y(coin.z, h, horizonY);
-    const floatOffset = Math.sin(now * 0.005 + coin.id * 1.5) * (4 * coin.z);
-    const cy = groundY - 22 * coin.z + floatOffset;
-    const size = Math.max(9, 34 * coin.z);
+    const sz = depthScale(proj, coin.z);
+    const floatOffset = Math.sin(now * 0.005 + coin.id * 1.5) * (4 * sz);
+    const cy = groundY - 22 * sz + floatOffset;
+    const size = Math.max(9, 34 * sz);
     const half = size / 2;
     const sway = Math.sin(now * 0.003 + coin.id * 1.1) * 0.14;
 
@@ -98,7 +99,7 @@ export function drawNewYearGifts(
       const sy = cy + Math.sin(a) * glowR * 0.62;
       ctx.fillStyle = 'rgba(255, 236, 170, 0.9)';
       ctx.beginPath();
-      ctx.arc(sx, sy, Math.max(1, 2.2 * coin.z), 0, Math.PI * 2);
+      ctx.arc(sx, sy, Math.max(1, 2.2 * sz), 0, Math.PI * 2);
       ctx.fill();
     }
   }
