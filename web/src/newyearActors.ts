@@ -106,6 +106,14 @@ export function drawNewYearGifts(
   ctx.restore();
 }
 
+/** Optional defeat pose (pixels, rotation in radians) for the thrown player. */
+export interface PlayerDefeatPose {
+  dx: number;
+  dy: number;
+  rotation: number;
+  buried: number;
+}
+
 export function drawDedMorozPlayer(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -115,46 +123,51 @@ export function drawDedMorozPlayer(
   now: number,
   player: WinterPlayer,
   proj: TrackProjection,
+  defeat?: PlayerDefeatPose,
 ): void {
   const playerZ = 0.88;
-  const px = proj.x(player.currentLaneX, playerZ, w, vanishX);
+  const px = proj.x(player.currentLaneX, playerZ, w, vanishX) + (defeat?.dx ?? 0);
   const groundY = proj.y(playerZ, h, horizonY);
 
-  const bob = Math.sin(now * 0.006) * 1.6;
-  const jumpOffsetPx = player.jumpY * (h * 0.32);
-  const py = groundY - 14 - bob - jumpOffsetPx;
+  const bob = defeat ? 0 : Math.sin(now * 0.006) * 1.6;
+  const jumpOffsetPx = defeat ? 0 : player.jumpY * (h * 0.32);
+  const py = groundY - 14 - bob - jumpOffsetPx - (defeat?.dy ?? 0);
 
   ctx.save();
 
   // soft shadow on the snow
-  const shadowScale = Math.max(0.32, 1 - Math.min(0.65, player.jumpY * 0.6));
+  const shadowScale = defeat
+    ? Math.max(0.25, 1 - Math.min(0.7, ((defeat.dy / h) * 1.9)))
+    : Math.max(0.32, 1 - Math.min(0.65, player.jumpY * 0.6));
   const boardWidth = Math.max(76, w * 0.112);
   ctx.fillStyle = `rgba(60, 90, 150, ${0.34 * shadowScale})`;
   ctx.beginPath();
   ctx.ellipse(px, groundY, boardWidth * 0.52 * shadowScale, 5.5 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const laneDiff = player.targetLane - player.currentLaneX;
+  const laneDiff = defeat ? 0 : player.targetLane - player.currentLaneX;
   const bankAngle = laneDiff * 0.32;
-  const isJumping = player.jumpY > 0.02;
+  const isJumping = !defeat && player.jumpY > 0.02;
   const olliePitch = isJumping
     ? (player.jumpVelocity > 0 ? -0.15 : 0.06) * Math.min(1, player.jumpY * 2.5)
     : 0;
 
   ctx.translate(px, py);
-  ctx.rotate(bankAngle + olliePitch);
+  ctx.rotate(bankAngle + olliePitch + (defeat?.rotation ?? 0));
 
-  // snow spray fanning out behind the tail
-  const sprayBoost = isJumping ? 1.35 : 1;
-  for (let s = 0; s < 8; s++) {
-    const t = (now * 0.0055 + s * 0.13) % 1;
-    const sx = -boardWidth * 0.5 - t * 30;
-    const sy = 2 + t * 15 - Math.sin(t * Math.PI) * 7;
-    const r = (1.6 + t * 4.6) * sprayBoost;
-    ctx.fillStyle = `rgba(255, 255, 255, ${(1 - t) * 0.62 * sprayBoost})`;
-    ctx.beginPath();
-    ctx.arc(sx, sy, r, 0, Math.PI * 2);
-    ctx.fill();
+  // snow spray fanning out behind the tail (stops while he is being thrown)
+  if (!defeat) {
+    const sprayBoost = isJumping ? 1.35 : 1;
+    for (let s = 0; s < 8; s++) {
+      const t = (now * 0.0055 + s * 0.13) % 1;
+      const sx = -boardWidth * 0.5 - t * 30;
+      const sy = 2 + t * 15 - Math.sin(t * Math.PI) * 7;
+      const r = (1.6 + t * 4.6) * sprayBoost;
+      ctx.fillStyle = `rgba(255, 255, 255, ${(1 - t) * 0.62 * sprayBoost})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // snowboard deck (icy blue with silver trim)
@@ -441,5 +454,52 @@ export function drawDedMorozPlayer(
   ctx.fill();
 
   ctx.restore();
+  ctx.restore();
+}
+
+/** Snowdrift that swallowed Ded Moroz: a low wide drift whose crest hides
+ *  his head and torso while only the legs with the board stay above the snow. */
+export function drawSnowdriftMound(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  groundY: number,
+  w: number,
+  buried: number,
+): void {
+  const depth = Math.max(0.3, Math.min(1, buried));
+  const moundW = Math.max(76, w * 0.13) * (0.86 + 0.14 * depth);
+  // crest sits right at the snow line so the torso below it is fully buried
+  const crestY = groundY - 2;
+  const baseY = groundY + 10;
+  ctx.save();
+  const grad = ctx.createLinearGradient(0, crestY, 0, baseY);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.5, '#eaf2fb');
+  grad.addColorStop(1, '#bcd0e8');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(cx - moundW, baseY);
+  ctx.quadraticCurveTo(cx - moundW * 0.55, crestY - 4, cx - moundW * 0.12, crestY);
+  ctx.quadraticCurveTo(cx + moundW * 0.2, crestY + 2, cx + moundW * 0.62, crestY + 3);
+  ctx.quadraticCurveTo(cx + moundW * 0.88, crestY + 5, cx + moundW, baseY);
+  ctx.closePath();
+  ctx.fill();
+  // freshly thrown-up snow lumps around the hole
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+  for (const [ox, oy, r] of [
+    [-moundW * 0.55, -3, 5],
+    [-moundW * 0.3, -1, 4],
+    [moundW * 0.42, 1, 4.5],
+    [moundW * 0.7, 3, 3.5],
+  ] as const) {
+    ctx.beginPath();
+    ctx.arc(cx + ox, groundY + oy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // blue snow shadow at the base
+  ctx.fillStyle = 'rgba(96, 124, 170, 0.26)';
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY - 2, moundW * 0.92, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }

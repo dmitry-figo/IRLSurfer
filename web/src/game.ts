@@ -11,6 +11,17 @@ import { t } from './i18n';
 import { Skin, usesNewYearObstacles } from './skins';
 import { fxPalette } from './skinFx';
 import {
+  DefeatAnimation,
+  defeatAnimationFor,
+  defeatPose,
+  impactLean,
+  impactSlideZ,
+  reindeerBiteAmount,
+  reindeerKickAmount,
+  sceneStillMoving,
+  showsScorePanel,
+} from './defeat';
+import {
   TrackProjection,
   drawSnowfall,
   drawWinterSky,
@@ -28,7 +39,7 @@ import {
   drawSnowWilds,
 } from './snowmanActors';
 import { drawMoscowOnSevenHills, drawNewYearSky } from './newyear';
-import { drawDedMorozPlayer, drawNewYearGifts } from './newyearActors';
+import { drawDedMorozPlayer, drawNewYearGifts, drawSnowdriftMound } from './newyearActors';
 
 export type Lane = -1 | 0 | 1;
 
@@ -120,6 +131,10 @@ export class GameState {
   // Visual skin: drives colors of popup labels and special effects
   skin: Skin = 'classic';
 
+  // Defeat pause: scene stays frozen ~3 s before the score panel appears
+  defeatKind: DefeatAnimation = 'none';
+  defeatElapsed: number = 0;
+
   // Entities
   obstacles: Obstacle[] = [];
   coinsList: Coin[] = [];
@@ -181,6 +196,8 @@ export class GameState {
     this.isGameOver = false;
     this.isPaused = false;
     this.isNewHighScore = false;
+    this.defeatKind = 'none';
+    this.defeatElapsed = 0;
     this.targetLane = 0;
     this.currentLaneX = 0;
     this.isJumping = false;
@@ -221,7 +238,8 @@ export class GameState {
 
   jump(): void {
     if (this.isGameOver) {
-      this.restart();
+      // Restart only once the defeat pause has played out
+      if (showsScorePanel(this.defeatElapsed)) this.restart();
       return;
     }
     if (this.isPaused) return;
@@ -315,6 +333,17 @@ export class GameState {
     }
 
     if (this.isGameOver || this.isPaused) {
+      if (this.isGameOver) {
+        const prevElapsed = this.defeatElapsed;
+        this.defeatElapsed += clampedDt;
+        // Impact slide-in: obstacles and coins glide a little further into the
+        // hero so the contact is obvious before the scene freezes completely.
+        const dz = impactSlideZ(prevElapsed, this.defeatElapsed);
+        if (dz > 0) {
+          for (const obs of this.obstacles) obs.z = Math.min(0.98, obs.z + dz);
+          for (const coin of this.coinsList) coin.z = Math.min(1.04, coin.z + dz);
+        }
+      }
       this.screenShake = 0;
       return { collision: false, shieldAbsorbed: false, coinCollected: false };
     }
@@ -419,6 +448,8 @@ export class GameState {
             } else {
               collision = true;
               this.isGameOver = true;
+              this.defeatKind = defeatAnimationFor(this.skin, obs.type);
+              this.defeatElapsed = 0;
               this.screenShake = 0;
               this.combo = 1;
               this.comboTimer = 0;
@@ -914,7 +945,7 @@ export class RunnerGame {
   private bindCanvasEvents(): void {
     if (!this.canvas || typeof this.canvas.addEventListener !== 'function') return;
     this.canvas.addEventListener('click', () => {
-      if (this.state.isGameOver) {
+      if (this.state.isGameOver && showsScorePanel(this.state.defeatElapsed)) {
         this.state.restart();
       }
     });
@@ -953,7 +984,10 @@ export class RunnerGame {
       }
     }
 
-    if (!this.state.isGameOver && !this.state.isPaused) {
+    if (
+      (!this.state.isGameOver && !this.state.isPaused) ||
+      (this.state.isGameOver && sceneStillMoving(this.state.defeatElapsed))
+    ) {
       this._trackOffset =
         (this._trackOffset +
           dt * (1.2 + this.state.speed * 1.5) * this.speedMultiplier) %
@@ -992,6 +1026,32 @@ export class RunnerGame {
     const horizonY = h * 0.30;
     const vanishX = w * 0.5;
 
+    // Skins without a scripted defeat animation: after the impact slide the
+    // hero stays visibly leaned onto the obstacle (shifted up the track + tilt).
+    const lean =
+      this.state.isGameOver && this.state.defeatKind === 'none'
+        ? impactLean(this.state.defeatElapsed)
+        : 0;
+    const withLean = (drawPlayer: () => void) => {
+      if (
+        lean <= 0.001 ||
+        typeof ctx.translate !== 'function' ||
+        typeof ctx.rotate !== 'function'
+      ) {
+        drawPlayer();
+        return;
+      }
+      const anchorX = this.getTrackX(this.state.currentLaneX, 0.88, w, vanishX);
+      const anchorY = this.getTrackY(0.88, h, horizonY);
+      ctx.save();
+      ctx.translate(0, -Math.max(18, h * 0.042) * lean);
+      ctx.translate(anchorX, anchorY);
+      ctx.rotate(0.24 * lean);
+      ctx.translate(-anchorX, -anchorY);
+      drawPlayer();
+      ctx.restore();
+    };
+
     if (this._skin === 'christmas') {
       const proj: TrackProjection = {
         x: (lane, z, ww, vx) => this.getTrackX(lane, z, ww, vx),
@@ -1011,7 +1071,7 @@ export class RunnerGame {
       drawWinterObstacles(ctx, w, h, horizonY, vanishX, now, this.state.obstacles, proj, false);
 
       // 5. Santa riding a snowboard with a snow spray trail
-      drawSantaPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj);
+      withLean(() => drawSantaPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj));
 
       // 6. Snow spray / confetti particles
       this.drawParticles(ctx, w, h, horizonY, vanishX);
@@ -1039,6 +1099,18 @@ export class RunnerGame {
       // 4. Wrapped gift collectibles
       drawNewYearGifts(ctx, w, h, horizonY, vanishX, now, this.state.coinsList, proj);
 
+      // New Year defeat scene: on a reindeer crash the road freezes while the
+      // reindeer throws Ded Moroz by teeth, then kicks him into a snowdrift.
+      const reindeerDefeat =
+        this.state.isGameOver && this.state.defeatKind === 'reindeer-throw';
+      const defeat = reindeerDefeat
+        ? defeatPose(this.state.defeatKind, this.state.defeatElapsed)
+        : null;
+      const reindeerKick = reindeerDefeat
+        ? reindeerKickAmount(this.state.defeatElapsed)
+        : 0;
+      const reindeerBite = reindeerDefeat ? reindeerBiteAmount(this.state.defeatElapsed) : 0;
+
       // 5. Russian New Year obstacles: reindeer across the lane, sleigh with the Snow Maiden, tree
       drawWinterObstacles(
         ctx,
@@ -1050,10 +1122,46 @@ export class RunnerGame {
         this.state.obstacles,
         proj,
         usesNewYearObstacles(this._skin),
+        reindeerKick,
+        reindeerBite,
       );
 
       // 6. Ded Moroz riding a snowboard with a staff and snow spray
-      drawDedMorozPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj);
+      const playerZ = 0.88;
+      const playerBaseX = proj.x(this.state.currentLaneX, playerZ, w, vanishX);
+      const playerGroundY = proj.y(playerZ, h, horizonY);
+      const defeatPosePx = defeat
+        ? {
+            dx: Math.max(-(playerBaseX - 42), defeat.x * w),
+            dy: defeat.y * h,
+            rotation: defeat.rotation,
+            buried: defeat.buried,
+          }
+        : undefined;
+      if (defeat && defeatPosePx && defeat.buried > 0) {
+        // Buried head-first: clip everything below the snow line so neither
+        // the head nor the torso shows — only legs and board stick out.
+        const crestY = playerGroundY - 2;
+        if (typeof ctx.clip === 'function' && typeof ctx.rect === 'function') {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 0, w, crestY);
+          ctx.clip();
+          drawDedMorozPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj, defeatPosePx);
+          ctx.restore();
+        } else {
+          drawDedMorozPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj, defeatPosePx);
+        }
+        drawSnowdriftMound(
+          ctx,
+          playerBaseX + defeatPosePx.dx,
+          playerGroundY,
+          w,
+          defeat.buried,
+        );
+      } else {
+        drawDedMorozPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj, defeatPosePx);
+      }
 
       // 7. Snow spray / confetti particles
       this.drawParticles(ctx, w, h, horizonY, vanishX);
@@ -1090,7 +1198,7 @@ export class RunnerGame {
       drawSnowmanObstacles(ctx, w, h, horizonY, vanishX, now, this.state.obstacles, proj);
 
       // 7. Snowman in a scarf, compact black Miami sunglasses and knitted SPORT hat
-      drawSnowmanPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj);
+      withLean(() => drawSnowmanPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj));
 
       // 8. Snow spray / confetti particles
       this.drawParticles(ctx, w, h, horizonY, vanishX);
@@ -1114,7 +1222,7 @@ export class RunnerGame {
       this.drawObstacles(ctx, w, h, horizonY, vanishX, now);
 
       // 5. Retro Wood-Grain Longboard Surfer & Water Spray
-      this.drawPlayer(ctx, w, h, horizonY, vanishX, now);
+      withLean(() => this.drawPlayer(ctx, w, h, horizonY, vanishX, now));
 
       // 6. Natural Ocean Spray Particles
       this.drawParticles(ctx, w, h, horizonY, vanishX);
@@ -1126,8 +1234,8 @@ export class RunnerGame {
     // 8. Frosted Sea-Glass Glassmorphic Scoreboard HUD
     this.drawHUD(ctx, w);
 
-    // 9. Sunset Run Summary Overlay
-    if (this.state.isGameOver) {
+    // 9. Sunset Run Summary Overlay (shown only after the defeat pause)
+    if (this.state.isGameOver && showsScorePanel(this.state.defeatElapsed)) {
       this.drawGameOver(ctx, w, h);
     }
 

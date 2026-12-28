@@ -16,6 +16,8 @@ export function drawReindeerObstacle(
   z: number,
   now: number,
   openness: number,
+  kick = 0,
+  bite = 0,
 ): void {
   const lift = Math.max(26, 74 * z);
   const bodyH = lift * 0.4;
@@ -28,6 +30,43 @@ export function drawReindeerObstacle(
 
   // Very long slender legs (four of them)
   for (const lx of [-halfW * 0.84, -halfW * 0.46, halfW * 0.38, halfW * 0.8]) {
+    // Hind legs swing backwards when the reindeer kicks Ded Moroz away.
+    if (lx < 0 && kick > 0.001) {
+      const hipX = cx + lx;
+      const hipY = groundY - lift;
+      const angle = Math.min(1.25, kick * 1.2);
+      const len = Math.max(8, lift * 0.98);
+      const hoofX = hipX - Math.sin(angle) * len;
+      const hoofY = hipY + Math.cos(angle) * len;
+      const kneeX = hipX - Math.sin(angle * 0.6) * len * 0.52;
+      const kneeY = hipY + Math.cos(angle * 0.6) * len * 0.52;
+      ctx.strokeStyle = furDark;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = Math.max(1.4, 3.4 * z);
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(hoofX, hoofY);
+      ctx.stroke();
+      // hoof flicked into the air
+      ctx.save();
+      ctx.translate(hoofX, hoofY);
+      ctx.rotate(-angle);
+      ctx.fillStyle = '#1f2937';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, Math.max(2, 4 * z), Math.max(1.2, 2.2 * z), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      // white kick streak behind the hoof
+      if (kick > 0.45) {
+        ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(1, (kick - 0.45) * 1.8)})`;
+        ctx.lineWidth = Math.max(1.2, 2.4 * z);
+        ctx.beginPath();
+        ctx.arc(hipX, hipY, len * 0.92, Math.PI * 1.05, Math.PI * 1.45);
+        ctx.stroke();
+      }
+      continue;
+    }
     const kneeX = cx + lx + (lx < 0 ? -3 : 3) * z;
     ctx.strokeStyle = furDark;
     ctx.lineCap = 'round';
@@ -97,6 +136,17 @@ export function drawReindeerObstacle(
     Math.PI * 2,
   );
   ctx.fill();
+
+  // Muzzle dips down to grab and drag the player during the New Year defeat.
+  const headDip = Math.max(0, Math.min(1, bite));
+  if (headDip > 0.001) {
+    const neckX = cx + halfW * 0.56;
+    const neckY = bodyY - bodyH * 0.18;
+    ctx.save();
+    ctx.translate(neckX, neckY);
+    ctx.rotate(headDip * 0.5);
+    ctx.translate(-neckX, -neckY);
+  }
 
   const headR = Math.max(5, 16 * z);
   const headX = cx + halfW * 0.78;
@@ -213,6 +263,7 @@ export function drawReindeerObstacle(
   }
 
   // Collar with a jingle bell under the neck
+  if (headDip > 0.001) ctx.restore();
   ctx.strokeStyle = '#b91c1c';
   ctx.lineWidth = Math.max(1.8, 4 * z);
   ctx.beginPath();

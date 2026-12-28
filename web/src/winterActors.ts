@@ -159,6 +159,8 @@ export function drawWinterObstacles(
   obstacles: WinterObstacle[],
   proj: TrackProjection,
   newYearObstacles = false,
+  reindeerKick = 0,
+  reindeerBite = 0,
 ): void {
   ctx.save();
   for (const obs of obstacles) {
@@ -177,7 +179,17 @@ export function drawWinterObstacles(
     if (obs.type === 'HIGH_BEAM') {
       if (newYearObstacles) {
         // Russian New Year: reindeer across the track, duck under its belly
-        drawReindeerObstacle(ctx, cx, groundY, width, s, now, reindeerBlink(now, obs.id));
+        drawReindeerObstacle(
+          ctx,
+          cx,
+          groundY,
+          width,
+          s,
+          now,
+          reindeerBlink(now, obs.id),
+          reindeerKick,
+          reindeerBite,
+        );
       } else {
         // Christmas: candy-cane poles with a snow-topped garland arch (duck under)
         const beamY = groundY - Math.max(24, 70 * s);
