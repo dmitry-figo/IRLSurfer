@@ -17,6 +17,8 @@ import {
   reedSize,
 } from './winter';
 import { WinterCoin, WinterObstacle, WinterPlayer, roundedRect } from './winterActors';
+import { OBSTACLE_SIGN_KEYS, drawObstacleSign, type ObstacleSignKind } from './obstacleSigns';
+import { t } from './i18n';
 
 export const COLLECTIBLE_KINDS = ['mitten', 'hat', 'sock'] as const;
 export type SnowmanCollectibleKind = (typeof COLLECTIBLE_KINDS)[number];
@@ -572,9 +574,15 @@ export function drawSnowmanObstacles(
     ctx.ellipse(cx, groundY, width * 0.5, Math.max(1.6, 6 * s), 0, 0, Math.PI * 2);
     ctx.fill();
 
+    let signY = -Infinity;
+    let signKind: ObstacleSignKind = 'jump';
+
     if (obs.type === 'HIGH_BEAM') {
       // Semicircular ice-brick gate, low enough that a standing snowman must duck
       drawIceArch(ctx, cx, groundY, width, s, now, obs.id);
+      const gateTop = groundY - (iceArchPillarHeight(s) + iceArchHalfSpan(width) + iceArchRing(s) * 0.5);
+      signY = gateTop - Math.max(10, 16 * s);
+      signKind = 'duck';
     } else if (obs.type === 'LOW_HURDLE') {
       // Snow-covered boulder — jump over
       const rx = width * 0.46;
@@ -607,6 +615,8 @@ export function drawSnowmanObstacles(
       ctx.beginPath();
       ctx.arc(cx - rx * 0.3, groundY - ry * 0.86, Math.max(1, 2 * s), 0, Math.PI * 2);
       ctx.fill();
+      signY = groundY - ry - Math.max(10, 16 * s);
+      signKind = 'jump';
     } else {
       // Wind-bent crooked pine — change lane to dodge
       const treeH = Math.max(36, 98 * s);
@@ -620,6 +630,13 @@ export function drawSnowmanObstacles(
       ctx.rotate(lean);
       drawPine(ctx, 0, 0, treeH, 1);
       ctx.restore();
+      signY = groundY - treeH - Math.max(12, 20 * s);
+      signKind = 'dodge';
+    }
+
+    // Winter-styled hint badge above the obstacle (jump / duck / dodge)
+    if (obs.z > 0.32 && Number.isFinite(signY)) {
+      drawObstacleSign(ctx, t(OBSTACLE_SIGN_KEYS[signKind]), cx, signY, Math.max(0.68, s), 'winter');
     }
   }
   ctx.restore();

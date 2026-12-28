@@ -6,6 +6,8 @@
 
 import { TrackProjection, depthScale, drawPine, drawStar } from './winter';
 import { drawReindeerObstacle, drawSleighObstacle } from './christmasObstacles';
+import { OBSTACLE_SIGN_KEYS, drawObstacleSign, type ObstacleSignKind } from './obstacleSigns';
+import { t } from './i18n';
 
 export interface WinterCoin {
   id: number;
@@ -176,6 +178,10 @@ export function drawWinterObstacles(
     ctx.ellipse(cx, groundY, width * 0.5, Math.max(1.6, 6 * s), 0, 0, Math.PI * 2);
     ctx.fill();
 
+    const signSkin = newYearObstacles ? 'newyear' : 'christmas';
+    let signY = -Infinity;
+    let signKind: ObstacleSignKind = 'jump';
+
     if (obs.type === 'HIGH_BEAM') {
       if (newYearObstacles) {
         // Russian New Year: reindeer across the track, duck under its belly
@@ -190,6 +196,12 @@ export function drawWinterObstacles(
           reindeerKick,
           reindeerBite,
         );
+        // hint badge floats above the antlers
+        const lift = Math.max(26, 74 * s);
+        const bodyH = lift * 0.4;
+        const headR = Math.max(5, 16 * s);
+        const headY = groundY - lift - bodyH * 0.5 - bodyH - headR * 0.3;
+        signY = headY - headR * 2.76 - Math.max(8, 12 * s);
       } else {
         // Christmas: candy-cane poles with a snow-topped garland arch (duck under)
         const beamY = groundY - Math.max(24, 70 * s);
@@ -253,11 +265,15 @@ export function drawWinterObstacles(
         ctx.fillStyle = '#fbbf24';
         drawStar(ctx, cx, beamY - 7 * s, Math.max(4, 9 * s), Math.max(2, 4 * s), 5);
         ctx.fill();
+        signY = beamY - Math.max(12, 20 * s);
       }
+      signKind = 'duck';
     } else if (obs.type === 'LOW_HURDLE') {
       if (newYearObstacles) {
         // Russian New Year: sleigh with a flirty Snow Maiden lounging in it
         drawSleighObstacle(ctx, cx, groundY, width, s, now, obs.id);
+        const sl = Math.max(0.34, obs.z);
+        signY = groundY - 75 * sl - Math.max(8, 12 * s);
       } else {
         // Christmas: wrapped gifts sitting on a snow mound (jump over)
         const moundH = Math.max(8, 20 * s);
@@ -303,7 +319,9 @@ export function drawWinterObstacles(
         const smallW = width * 0.3;
         const smallH = Math.max(8, 19 * s);
         gift(cx + width * 0.28, smallW, smallH, '#22c55e', '#15803d');
+        signY = groundY - bigH - moundH * 0.35 - Math.max(10, 16 * s);
       }
+      signKind = 'jump';
     } else {
       // Decorated Christmas tree (change lane to dodge)
       const treeH = Math.max(36, 96 * s);
@@ -329,6 +347,13 @@ export function drawWinterObstacles(
       ctx.fillStyle = '#fde047';
       drawStar(ctx, cx, groundY - treeH - Math.max(2, 5 * s), Math.max(3, 8 * s), Math.max(1.5, 3.5 * s), 5);
       ctx.fill();
+      signY = groundY - treeH - Math.max(12, 20 * s);
+      signKind = 'dodge';
+    }
+
+    // Hint badge above the obstacle (jump / duck / dodge) in the skin's style
+    if (obs.z > 0.32 && Number.isFinite(signY)) {
+      drawObstacleSign(ctx, t(OBSTACLE_SIGN_KEYS[signKind]), cx, signY, Math.max(0.68, s), signSkin);
     }
   }
   ctx.restore();

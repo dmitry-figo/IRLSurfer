@@ -21,6 +21,7 @@ import {
 } from './skinMenu';
 import { fxPalette } from './skinFx';
 import { drawSurferHead } from './surferLook';
+import { OBSTACLE_SIGN_KEYS, drawObstacleSign } from './obstacleSigns';
 import {
   DefeatAnimation,
   defeatAnimationFor,
@@ -1935,12 +1936,16 @@ export class RunnerGame {
           this.drawRoundedRect(ctx, cx - signW * 0.5, signY, signW, signH, 3);
           ctx.stroke();
 
-          // "SURF SHACK ▼ DUCK ▼" tag
+          // "SURF SHACK ▼ DUCK ▼" hint badge on the timber board (high contrast)
           if (obs.z > 0.32) {
-            ctx.fillStyle = '#fef08a';
-            ctx.font = `bold ${Math.floor(10.5 * s)}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.fillText(t('obs.shackSign'), cx, signY + signH * 0.72);
+            drawObstacleSign(
+              ctx,
+              t(OBSTACLE_SIGN_KEYS.duck),
+              cx,
+              signY + signH * 0.5,
+              Math.max(0.68, s),
+              'classic',
+            );
           }
           break;
         }
@@ -1988,10 +1993,14 @@ export class RunnerGame {
           ctx.fill();
 
           if (obs.z > 0.32) {
-            ctx.fillStyle = '#fef08a';
-            ctx.font = `bold ${Math.floor(10.5 * s)}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.fillText(t('obs.leapSign'), cx, groundY - hurdleH - 9);
+            drawObstacleSign(
+              ctx,
+              t(OBSTACLE_SIGN_KEYS.jump),
+              cx,
+              groundY - hurdleH - Math.max(10, 16 * s),
+              Math.max(0.68, s),
+              'classic',
+            );
           }
           break;
         }
@@ -2046,10 +2055,14 @@ export class RunnerGame {
           ctx.fill();
 
           if (obs.z > 0.32) {
-            ctx.fillStyle = '#0369a1';
-            ctx.font = `bold ${Math.floor(11 * s)}px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.fillText(t('obs.carveSign'), cx, groundY - blockH - 8);
+            drawObstacleSign(
+              ctx,
+              t(OBSTACLE_SIGN_KEYS.dodge),
+              cx,
+              groundY - blockH - Math.max(10, 16 * s),
+              Math.max(0.68, s),
+              'classic',
+            );
           }
           break;
         }
