@@ -102,6 +102,64 @@ export function hudScoreX(layout: SkinMenuLayout): number {
   return layout.button.x + layout.button.w + 14;
 }
 
+/** Caption of the hat button hint: "Скин: <localized skin name>". */
+export function skinButtonHint(skin: Skin): string {
+  return `${t('hud.skin')}: ${skinMenuHint(skin)}`;
+}
+
+/** Width of the hint chip for a caption (estimated from the bold 11px text). */
+function hintChipWidth(text: string): number {
+  return Math.max(62, Math.round(text.length * 6.6) + 18);
+}
+
+/** Caption chip geometry: the "Скин: <skin>" hint right under the hat button. */
+export function skinMenuButtonHintRect(
+  layout: SkinMenuLayout,
+  skin: Skin,
+): SkinMenuRect {
+  const w = hintChipWidth(skinButtonHint(skin));
+  const h = 18;
+  const b = layout.button;
+  return {
+    x: Math.max(4, b.x),
+    y: b.y + b.h + 5,
+    w,
+    h,
+  };
+}
+
+/** True when the pointer hovers the hat button or its hint chip below it. */
+export function hoverSkinMenuHint(
+  layout: SkinMenuLayout,
+  skin: Skin,
+  x: number,
+  y: number,
+): boolean {
+  return inside(layout.button, x, y) || inside(skinMenuButtonHintRect(layout, skin), x, y);
+}
+
+/** Hint chip naming the skin switcher and the active skin, shown only while hovered. */
+export function drawSkinMenuButtonHint(
+  ctx: CanvasRenderingContext2D,
+  layout: SkinMenuLayout,
+  skin: Skin,
+): void {
+  const rect = skinMenuButtonHintRect(layout, skin);
+  ctx.save();
+  roundRectPath(ctx, rect.x, rect.y, rect.w, rect.h, 8);
+  ctx.fillStyle = 'rgba(8, 19, 37, 0.9)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+  ctx.font = 'bold 11px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#7dd3fc';
+  ctx.fillText(skinButtonHint(skin), rect.x + rect.w / 2, rect.y + rect.h / 2 + 0.5);
+  ctx.restore();
+}
+
 function roundRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,

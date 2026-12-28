@@ -15,7 +15,9 @@ import {
   HUD_Y,
   drawSkinMenu,
   drawSkinMenuButton,
+  drawSkinMenuButtonHint,
   hitSkinMenu,
+  hoverSkinMenuHint,
   hudScoreX,
   skinMenuLayout,
 } from './skinMenu';
@@ -841,6 +843,8 @@ export class RunnerGame {
   private dpr: number = 1;
   private _skin: Skin = 'classic';
   private _skinMenuOpen: boolean = false;
+  /** Pointer position in virtual-canvas coordinates (null until the mouse moves). */
+  private _hudPointer: { x: number; y: number } | null = null;
 
   speedMultiplier: number = 1.0;
 
@@ -1000,6 +1004,13 @@ export class RunnerGame {
 
   private bindCanvasEvents(): void {
     if (!this.canvas || typeof this.canvas.addEventListener !== 'function') return;
+    // Pointer hover drives the HUD hint chips (no hover, no hint).
+    this.canvas.addEventListener('mousemove', (ev: MouseEvent) => {
+      this._hudPointer = this.canvasPoint(ev);
+    });
+    this.canvas.addEventListener('mouseleave', () => {
+      this._hudPointer = null;
+    });
     this.canvas.addEventListener('click', (ev: MouseEvent) => {
       // Skin hat button in the scoreboard bar and its dropdown menu
       const point = this.canvasPoint(ev);
@@ -2685,6 +2696,14 @@ export class RunnerGame {
     // Skin switcher: hat button of the active character on the left of the bar
     const menuLayout = skinMenuLayout();
     drawSkinMenuButton(ctx, this._skin, menuLayout.button, this._skinMenuOpen);
+    // Hint under the hat button: only while the pointer hovers it (or the chip).
+    const hovered =
+      !this._skinMenuOpen &&
+      this._hudPointer !== null &&
+      hoverSkinMenuHint(menuLayout, this._skin, this._hudPointer.x, this._hudPointer.y);
+    if (hovered) {
+      drawSkinMenuButtonHint(ctx, menuLayout, this._skin);
+    }
 
     // Dynamic Spacing Calculation with modern typography
     ctx.font = 'bold 18px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
