@@ -577,6 +577,15 @@ export function drawSnowmanObstacles(
     let signY = -Infinity;
     let signKind: ObstacleSignKind = 'jump';
 
+    // Randomly mirrored art: flip the obstacle body around its lane centre;
+    // the hint badge is drawn after restoring, so it always stays direct.
+    if (obs.mirrored) {
+      ctx.save();
+      ctx.translate(cx, 0);
+      ctx.scale(-1, 1);
+      ctx.translate(-cx, 0);
+    }
+
     if (obs.type === 'HIGH_BEAM') {
       // Semicircular ice-brick gate, low enough that a standing snowman must duck
       drawIceArch(ctx, cx, groundY, width, s, now, obs.id);
@@ -633,6 +642,8 @@ export function drawSnowmanObstacles(
       signY = groundY - treeH - Math.max(12, 20 * s);
       signKind = 'dodge';
     }
+
+    if (obs.mirrored) ctx.restore();
 
     // Winter-styled hint badge above the obstacle (jump / duck / dodge)
     if (obs.z > 0.32 && Number.isFinite(signY)) {

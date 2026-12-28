@@ -22,6 +22,8 @@ export interface WinterObstacle {
   z: number;
   type: string;
   cleared: boolean;
+  /** Art is drawn horizontally flipped; hint badges always stay direct. */
+  mirrored?: boolean;
 }
 
 export interface WinterPlayer {
@@ -181,6 +183,17 @@ export function drawWinterObstacles(
     const signSkin = newYearObstacles ? 'newyear' : 'christmas';
     let signY = -Infinity;
     let signKind: ObstacleSignKind = 'jump';
+
+    // Randomly mirrored art: flip the obstacle body around its lane centre.
+    // Everything inside (including the reindeer's hind-leg kick, which is drawn
+    // to the left in local space) mirrors with it, so a mirrored reindeer
+    // kicks to the right; the hint badge afterwards stays direct.
+    if (obs.mirrored) {
+      ctx.save();
+      ctx.translate(cx, 0);
+      ctx.scale(-1, 1);
+      ctx.translate(-cx, 0);
+    }
 
     if (obs.type === 'HIGH_BEAM') {
       if (newYearObstacles) {
@@ -350,6 +363,8 @@ export function drawWinterObstacles(
       signY = groundY - treeH - Math.max(12, 20 * s);
       signKind = 'dodge';
     }
+
+    if (obs.mirrored) ctx.restore();
 
     // Hint badge above the obstacle (jump / duck / dodge) in the skin's style
     if (obs.z > 0.32 && Number.isFinite(signY)) {

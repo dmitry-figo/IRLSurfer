@@ -185,8 +185,27 @@ function leanPose(t: number): DefeatPose {
   };
 }
 
+/**
+ * Direction the reindeer flings the hero: -1 = left (direct art, head on the
+ * right), +1 = right (mirrored art, head on the left).
+ */
+export type ThrowDirection = -1 | 1;
+
+/** Throw direction that matches the reindeer art: mirrored art kicks right. */
+export function reindeerThrowDirection(mirrored: boolean): ThrowDirection {
+  return mirrored ? 1 : -1;
+}
+
 /** Pose of Ded Moroz during the New Year reindeer defeat. */
-export function reindeerThrowPose(elapsed: number): DefeatPose {
+export function reindeerThrowPose(elapsed: number, direction: ThrowDirection = -1): DefeatPose {
+  const pose = reindeerThrowPoseDirect(elapsed);
+  // Mirrored art flips the whole choreography: he flies and flips to the right.
+  if (direction === 1) return { ...pose, x: -pose.x, rotation: -pose.rotation };
+  return pose;
+}
+
+/** Base choreography for the direct (non-mirrored) reindeer, kicked to the left. */
+function reindeerThrowPoseDirect(elapsed: number): DefeatPose {
   const t = Math.max(0, Math.min(elapsed, DEFEAT_PAUSE_SEC));
 
   if (t < DEFEAT_IMPACT_SEC) {
@@ -333,8 +352,12 @@ export function bounceBackPose(elapsed: number): DefeatPose {
 }
 
 /** Pose for an arbitrary defeat animation kind. */
-export function defeatPose(kind: DefeatAnimation, elapsed: number): DefeatPose {
-  if (kind === 'reindeer-throw') return reindeerThrowPose(elapsed);
+export function defeatPose(
+  kind: DefeatAnimation,
+  elapsed: number,
+  direction: ThrowDirection = -1,
+): DefeatPose {
+  if (kind === 'reindeer-throw') return reindeerThrowPose(elapsed, direction);
   // Generic falls (and the lean-in contact) run 5x faster.
   const t = elapsed * defeatSpeed(kind);
   if (kind === 'tumble-snow') return tumbleSnowPose(t);

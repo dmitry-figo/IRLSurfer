@@ -21,7 +21,8 @@ import {
 } from './skinMenu';
 import { fxPalette } from './skinFx';
 import { drawSurferHead } from './surferLook';
-import { OBSTACLE_SIGN_KEYS, drawObstacleSign } from './obstacleSigns';
+import { OBSTACLE_SIGN_KEYS, drawObstacleSign, type ObstacleSignKind } from './obstacleSigns';
+import { planObstacleRow } from './spawnPlan';
 import {
   DefeatAnimation,
   defeatAnimationFor,
@@ -31,6 +32,7 @@ import {
   impactSlideZ,
   reindeerBiteAmount,
   reindeerKickAmount,
+  reindeerThrowDirection,
   sceneStillMoving,
   showsScorePanel,
 } from './defeat';
@@ -68,6 +70,8 @@ export interface Obstacle {
   type: ObstacleType;
   z: number; // 0 (horizon) to 1.0 (player position)
   cleared: boolean;
+  /** Art is drawn horizontally flipped; hint badges always stay direct. */
+  mirrored?: boolean;
 }
 
 export interface Coin {
@@ -147,6 +151,8 @@ export class GameState {
   // Defeat pause: scene stays frozen ~3 s before the score panel appears
   defeatKind: DefeatAnimation = 'none';
   defeatElapsed: number = 0;
+  /** Art of the obstacle that caused the defeat was mirrored (reindeer kicks right). */
+  defeatMirrored: boolean = false;
 
   // Entities
   obstacles: Obstacle[] = [];
@@ -157,6 +163,7 @@ export class GameState {
   // Internal counters
   private _nextEntityId = 1;
   private _spawnTimer = 0;
+  private _coinTrailSpawned = false;
 
   // Constants
   readonly JUMP_INITIAL_VELOCITY = 2.4;
@@ -211,6 +218,7 @@ export class GameState {
     this.isNewHighScore = false;
     this.defeatKind = 'none';
     this.defeatElapsed = 0;
+    this.defeatMirrored = false;
     this.targetLane = 0;
     this.currentLaneX = 0;
     this.isJumping = false;
@@ -232,6 +240,7 @@ export class GameState {
     this.particles = [];
     this.floatingTexts = [];
     this._spawnTimer = 0;
+    this._coinTrailSpawned = false;
     this.onRestart?.();
   }
 
@@ -415,10 +424,16 @@ export class GameState {
     }
 
     // 7. Spawn Obstacles and Coins
+    // Prize trails spawn halfway between two obstacle rows, so coins always sit
+    // in the empty stretch of track and never share a row with an obstacle.
     this._spawnTimer += clampedDt * (0.8 + this.speed) * this.speedMultiplier;
     if (this._spawnTimer >= 1.5) {
       this._spawnTimer = 0;
+      this._coinTrailSpawned = false;
       this.spawnWave();
+    } else if (!this._coinTrailSpawned && this._spawnTimer >= 0.75) {
+      this._coinTrailSpawned = true;
+      this.spawnCoinTrail();
     }
 
     // 10. Update Obstacles and check collisions
@@ -465,6 +480,7 @@ export class GameState {
               this.isGameOver = true;
               this.defeatKind = defeatAnimationFor(this.skin, obs.type);
               this.defeatElapsed = 0;
+              this.defeatMirrored = obs.mirrored === true;
               this.screenShake = 0;
               this.combo = 1;
               this.comboTimer = 0;
@@ -525,25 +541,23 @@ export class GameState {
   }
 
   spawnWave(): void {
+    // The row grows with score (1 → 2 → 3 lanes) and never carries more than
+    // two dodge blocks, so a fully blocked row always keeps a jump/duck lane.
+    for (const planned of planObstacleRow(this.score)) {
+      this.obstacles.push({
+        id: this._nextEntityId++,
+        lane: planned.lane as Lane,
+        type: planned.type as ObstacleType,
+        z: 0.05,
+        cleared: false,
+        mirrored: planned.mirrored,
+      });
+    }
+  }
+
+  spawnCoinTrail(): void {
     const lanes: Lane[] = [-1, 0, 1];
-    const chosenLane = lanes[Math.floor(Math.random() * lanes.length)];
-    const types = [
-      ObstacleType.HIGH_BEAM,
-      ObstacleType.LOW_HURDLE,
-      ObstacleType.TALL_BLOCK,
-    ];
-    const type = types[Math.floor(Math.random() * types.length)];
-
-    this.obstacles.push({
-      id: this._nextEntityId++,
-      lane: chosenLane,
-      type,
-      z: 0.05,
-      cleared: false,
-    });
-
-    const availableLanes = lanes.filter((l) => l !== chosenLane);
-    const coinLane = availableLanes[Math.floor(Math.random() * availableLanes.length)];
+    const coinLane = lanes[Math.floor(Math.random() * lanes.length)];
     for (let c = 0; c < 3; c++) {
       this.coinsList.push({
         id: this._nextEntityId++,
@@ -1197,7 +1211,11 @@ export class RunnerGame {
       const reindeerDefeat =
         this.state.isGameOver && this.state.defeatKind === 'reindeer-throw';
       const defeat = reindeerDefeat
-        ? defeatPose(this.state.defeatKind, this.state.defeatElapsed)
+        ? defeatPose(
+            this.state.defeatKind,
+            this.state.defeatElapsed,
+            reindeerThrowDirection(this.state.defeatMirrored),
+          )
         : null;
       const reindeerKick = reindeerDefeat
         ? reindeerKickAmount(this.state.defeatElapsed)
@@ -1225,7 +1243,12 @@ export class RunnerGame {
       const playerGroundY = proj.y(playerZ, h, horizonY);
       const defeatPosePx = defeat
         ? {
-            dx: Math.max(-(playerBaseX - 42), defeat.x * w),
+            // Keep the hero on screen: a mirrored reindeer kicks him to the right,
+            // the direct one to the left.
+            dx: Math.max(
+              -(playerBaseX - 42),
+              Math.min(w - 42 - playerBaseX, defeat.x * w),
+            ),
             dy: defeat.y * h,
             rotation: defeat.rotation,
             buried: defeat.buried,
@@ -1872,6 +1895,18 @@ export class RunnerGame {
       const s = this.getTrackScale(obs.z);
       const width = Math.max(10, (w * 0.24) * s);
 
+      // Randomly mirrored art: flip the obstacle body around its lane centre.
+      // The hint badge below is drawn after restoring, so it stays direct.
+      if (obs.mirrored) {
+        ctx.save();
+        ctx.translate(cx, 0);
+        ctx.scale(-1, 1);
+        ctx.translate(-cx, 0);
+      }
+
+      let signY = -Infinity;
+      let signKind: ObstacleSignKind = 'jump';
+
       switch (obs.type) {
         case ObstacleType.HIGH_BEAM: {
           // Beach Canopy Umbrella Awning / Hanging "SURF SHACK" sign (Must duck)
@@ -1914,7 +1949,7 @@ export class RunnerGame {
 
           // Weathered timber hanging "SURF SHACK" wooden sign
           const signH = Math.max(6, 18 * s);
-          const signY = beamY + awningH + 4 * s;
+          const boardY = beamY + awningH + 4 * s;
           const signW = width * 0.82;
 
           // Iron chain links holding the sign
@@ -1922,31 +1957,23 @@ export class RunnerGame {
           ctx.lineWidth = Math.max(1, 1.8 * s);
           ctx.beginPath();
           ctx.moveTo(cx - signW * 0.35, beamY + awningH);
-          ctx.lineTo(cx - signW * 0.35, signY);
+          ctx.lineTo(cx - signW * 0.35, boardY);
           ctx.moveTo(cx + signW * 0.35, beamY + awningH);
-          ctx.lineTo(cx + signW * 0.35, signY);
+          ctx.lineTo(cx + signW * 0.35, boardY);
           ctx.stroke();
 
           // Timber board
           ctx.fillStyle = '#92400e';
-          this.drawRoundedRect(ctx, cx - signW * 0.5, signY, signW, signH, 3);
+          this.drawRoundedRect(ctx, cx - signW * 0.5, boardY, signW, signH, 3);
           ctx.fill();
           ctx.strokeStyle = '#5c320d';
           ctx.lineWidth = 1.2;
-          this.drawRoundedRect(ctx, cx - signW * 0.5, signY, signW, signH, 3);
+          this.drawRoundedRect(ctx, cx - signW * 0.5, boardY, signW, signH, 3);
           ctx.stroke();
 
           // "SURF SHACK ▼ DUCK ▼" hint badge on the timber board (high contrast)
-          if (obs.z > 0.32) {
-            drawObstacleSign(
-              ctx,
-              t(OBSTACLE_SIGN_KEYS.duck),
-              cx,
-              signY + signH * 0.5,
-              Math.max(0.68, s),
-              'classic',
-            );
-          }
+          signY = boardY + signH * 0.5;
+          signKind = 'duck';
           break;
         }
 
@@ -1992,16 +2019,8 @@ export class RunnerGame {
           this.drawRoundedRect(ctx, cx - width * 0.48, groundY - 6.5 * s, width * 0.96, 6.5 * s, 3);
           ctx.fill();
 
-          if (obs.z > 0.32) {
-            drawObstacleSign(
-              ctx,
-              t(OBSTACLE_SIGN_KEYS.jump),
-              cx,
-              groundY - hurdleH - Math.max(10, 16 * s),
-              Math.max(0.68, s),
-              'classic',
-            );
-          }
+          signY = groundY - hurdleH - Math.max(10, 16 * s);
+          signKind = 'jump';
           break;
         }
 
@@ -2054,18 +2073,24 @@ export class RunnerGame {
           ctx.ellipse(cx + width * 0.22, groundY - boardH * 0.48, boardW, boardH * 0.48, 0.16, 0, Math.PI * 2);
           ctx.fill();
 
-          if (obs.z > 0.32) {
-            drawObstacleSign(
-              ctx,
-              t(OBSTACLE_SIGN_KEYS.dodge),
-              cx,
-              groundY - blockH - Math.max(10, 16 * s),
-              Math.max(0.68, s),
-              'classic',
-            );
-          }
+          signY = groundY - blockH - Math.max(10, 16 * s);
+          signKind = 'dodge';
           break;
         }
+      }
+
+      if (obs.mirrored) ctx.restore();
+
+      // Hint badge: always drawn unmirrored, above the obstacle
+      if (obs.z > 0.32 && Number.isFinite(signY)) {
+        drawObstacleSign(
+          ctx,
+          t(OBSTACLE_SIGN_KEYS[signKind]),
+          cx,
+          signY,
+          Math.max(0.68, s),
+          'classic',
+        );
       }
     }
     ctx.restore();
