@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Jumps lost after a countermovement crouch**: the vertical channel was re-armed only by a
+  sample inside the neutral band (`|dy| ≤ 0.11`), so a leap that crossed the baseline between two
+  samples (crouch → up faster than the frame rate) fired `DUCK` and never `JUMP`. Crossing to the
+  other side of the baseline now re-arms it (`_verticalArmedSide`, `detector.ts`); journal
+  14.38.log shows 6 such `DUCK`+`JUMP` pairs 0.19–0.29 s apart. Forced jump (`?trace=1` telemetry)
+  and `tests/gestureJumpRearm.test.ts` (crouch → leap, held duck, two jumps in a row).
 - **CV gesture channel (web)**: the shoulder-width gate no longer latches forever — rejected
   frames are skipped instead of being re-emitted with a fresh timestamp, `rejected` is counted
   per second (`rejectedTotal` is cumulative), and a width held implausible for 450 ms re-seats the
@@ -30,6 +36,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is submitted immediately instead of waiting for the next animation frame (live GPU smoke:
   18–20 → 27 FPS pose stream, `dt` 33–50 ms instead of 50–67 ms).
 - Tests: `tests/gestureLatency.test.ts` (delay budget at 14 Hz + spike/jitter immunity).
+- **Lane steps are one-per-frame with a 0.35 s cooldown** (`detector.ts`): a move across the
+  centre is reported as two steps (the second waits for the cooldown, and is cancelled if the
+  player comes back) instead of two `LANE_*` events in one frame, which made the game jump two
+  lanes at once. Journal 13.12.log: 2 double-event frames, lane events 0.27 s apart.
+- **Slew-rate gate in the landmark filter**: a sample that moves the shoulders faster than
+  10 shoulder widths/s is a tracking glitch (journal: `|dy|` max 2.09, `|vel|` pinned at the
+  6.0 clamp); the last good pose is held instead and the frame is counted as rejected.
+- **Baseline follows a persistent distance change**: `scaleSw/baseSw` outside 0.7–1.4 for 1 s
+  re-seats `baseSw`, `baseX/Y`, `baseShoulderX/Y` and the lane (no event) — journal had
+  `sw=0.25/0.41` for 70 s and 298 frames with `lsw/base` out of range.
+- **Pose results are processed when they arrive**, not on the next animation frame
+  (`poseTracker.onResult`), telemetry `[g]` gained `lat=` (capture→result ms), and watchdog
+  timeouts recover a stuck bitmap capture / mute worker (journal `dt` spikes to 553 ms).
+- Tests: `tests/detectorLane.test.ts`, `tests/detectorDistance.test.ts`, `tests/landmarkSlew.test.ts`.
 
 ## [0.4.0] - 2026-10-21
 

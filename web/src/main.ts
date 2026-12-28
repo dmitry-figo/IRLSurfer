@@ -7,7 +7,7 @@
 import { GestureDetector, DetectorState, DistanceStatus, GestureEvent } from './detector';
 import { GameRunner } from './game';
 import { CameraHUD } from './hud';
-import { PoseTracker } from './pose';
+import { PoseTracker, PoseResult } from './pose';
 import { FrameGate } from './frameGate';
 import { preferredDelegate, rememberDelegate, workerDelegateOrder } from './posePrefs';
 import { Landmark } from './landmarks';
@@ -29,7 +29,8 @@ applyTranslations(getLang());
 
 window.addEventListener('DOMContentLoaded', async () => {
   // Frame-timing diagnostics: enabled in dev and with ?debug in any build
-  const poseDebug =
+  const traceEnabled = new URLSearchParams(window.location.search).has('trace');
+const poseDebug =
     import.meta.env.DEV || new URLSearchParams(window.location.search).has('debug');
   const gameCanvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
   const hudCanvas = document.getElementById('hudCanvas') as HTMLCanvasElement;
@@ -522,6 +523,10 @@ window.addEventListener('DOMContentLoaded', async () => {
   let poseLostSince: number | null = null;
   let poseRecoverSince: number | null = null;
   let autoPausedForPose = false;
+  let poseLostLogged = false;
+  let procMs = 0;
+  let uiMs = 0;
+  let hudDirty = false;
   let lastPoseFrameAt = 0;
   const widthSamples: Array<{ ts: number; w: number }> = [];
 
@@ -669,6 +674,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         );
       }
       detector.recalibrate();
+      poseTracker.onResult = handlePoseResult;
 
       requestAnimationFrame(visionLoop);
     } catch (err) {
@@ -708,19 +714,15 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  function visionLoop(now: number): void {
+  /**
+   * One pose result is processed the moment it is ready (worker callback), not
+   * on the next animation frame: polling from rAF added up to 16 ms of dead
+   * time to every gesture. HUD redraws and rendering stay on rAF.
+   */
+  function handlePoseResult(res: PoseResult): void {
     if (!isWebcamRunning) return;
-
-    const tLoop = poseDebug ? performance.now() : 0;
-    const dt = (now - lastCameraFrameTime) / 1000.0;
-    lastCameraFrameTime = now;
-
-    const tDetect = poseDebug ? performance.now() : 0;
-    // Every new camera frame is processed by the pose tracker. Dropping pose
-    // frames to save time is a false economy: gesture detection (jump/duck
-    // velocity, lane steps) needs a steady sample stream, so pacing is only
-    // applied to the cosmetic HUD redraw below.
-    const { frame, rawLandmarks, updated } = poseTracker.detect(now);
+    const now = performance.now();
+    const { frame, rawLandmarks, updated, latencyMs } = res;
     const frameDtMs = lastPoseFrameAt > 0 ? now - lastPoseFrameAt : 0;
     if (frame) {
       lastPoseFrameAt = now;
@@ -729,16 +731,11 @@ window.addEventListener('DOMContentLoaded', async () => {
         widthSamples.shift();
       }
     }
-    // Keep HUD pacing in step with the measured inference cost (ignore the
-    // warm-up spike of the very first frames)
-    if (poseTracker.avgDetectMs < 500) {
-      frameGate.setCostEstimate(poseTracker.avgDetectMs);
-    }
-    const detectMs = poseDebug ? performance.now() - tDetect : 0;
 
     // Calculate Vision FPS (only frames actually processed by pose tracking)
     if (updated) {
       frameCount++;
+      hudDirty = true;
       if (now - fpsTimer >= 1000.0) {
         const avgMs = poseTracker.avgDetectMs;
         const hudMs = hud.avgRenderMs;
@@ -751,8 +748,6 @@ window.addEventListener('DOMContentLoaded', async () => {
       }
     }
 
-    let procMs = 0;
-    let uiMs = 0;
     if (frame) {
       const tProc = poseDebug ? performance.now() : 0;
       const wasCalibrating = detector.state === DetectorState.CALIBRATING;
@@ -804,6 +799,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       if (poseValid) {
         poseLostSince = null;
         poseMissing = false;
+        poseLostLogged = false;
         if (autoPausedForPose) {
           if (poseRecoverSince === null) {
             poseRecoverSince = now;
@@ -831,7 +827,8 @@ window.addEventListener('DOMContentLoaded', async () => {
           // only source of landmark frames and the person could never be
           // seen again to resume the game.
           updatePauseButton();
-          if (poseDebug) {
+          if (poseDebug && !poseLostLogged) {
+            poseLostLogged = true;
             console.info(
               `[g] pose lost for ${((now - poseLostSince) / 1000).toFixed(1)}s -> auto-pause`,
             );
@@ -864,18 +861,53 @@ window.addEventListener('DOMContentLoaded', async () => {
       const lswRange =
         widthSamples.length > 0 ? `${wMin.toFixed(2)}-${wMax.toFixed(2)}` : '--';
       console.info(
-        `[g] valid=${valid} sVis=${vis(11)}/${vis(12)} hVis=${vis(23)}/${vis(24)} lsw=${lsw}[${lswRange}] dx=${detector.lastDx.toFixed(2)} dy=${detector.lastDy.toFixed(2)} vel=${detector.lastVelY.toFixed(2)} lane=${detector.currentLane} sw=${detector.baseSw.toFixed(2)}/${detector.scaleSw.toFixed(2)} dt=${frameDtMs.toFixed(0)} rejWin=${poseTracker.landmarksRejected} pose=${poseTracker.avgDetectMs.toFixed(0)}`,
+        `[g] valid=${valid} sVis=${vis(11)}/${vis(12)} hVis=${vis(23)}/${vis(24)} lsw=${lsw}[${lswRange}] dx=${detector.lastDx.toFixed(2)} dy=${detector.lastDy.toFixed(2)} vel=${detector.lastVelY.toFixed(2)} lane=${detector.currentLane} sw=${detector.baseSw.toFixed(2)}/${detector.scaleSw.toFixed(2)} dt=${frameDtMs.toFixed(0)} lat=${latencyMs.toFixed(0)} rejWin=${poseTracker.landmarksRejected} pose=${poseTracker.avgDetectMs.toFixed(0)}`,
       );
     }
+    if (traceEnabled && frame) {
+      const ls = lastLandmarks;
+      const rawShY =
+        ls && ls[11] && ls[12] ? (ls[11].y + ls[12].y) / 2 : Number.NaN;
+      const rawSw =
+        ls && ls[11] && ls[12] ? Math.abs(ls[11].x - ls[12].x) : Number.NaN;
+      console.info(
+        `[t] t=${frame.timestamp.toFixed(2)} rShY=${rawShY.toFixed(4)} shY=${frame.shoulderCenterY.toFixed(4)} rSw=${rawSw.toFixed(3)} sw=${frame.shoulderWidth.toFixed(3)} dx=${detector.lastDx.toFixed(3)} dy=${detector.lastDy.toFixed(3)} vel=${detector.lastVelY.toFixed(2)} lane=${detector.currentLane} rej=${poseTracker.landmarksRejected} raw=${res.rawLandmarks ? 1 : 0}`,
+      );
+    }
+  }
+
+  function visionLoop(now: number): void {
+    if (!isWebcamRunning) return;
+
+    const tLoop = poseDebug ? performance.now() : 0;
+    const dt = (now - lastCameraFrameTime) / 1000.0;
+    lastCameraFrameTime = now;
+
+    const tDetect = poseDebug ? performance.now() : 0;
+    // Every new camera frame is processed by the pose tracker. Dropping pose
+    // frames to save time is a false economy: gesture detection (jump/duck
+    // velocity, lane steps) needs a steady sample stream, so pacing is only
+    // applied to the cosmetic HUD redraw below. With a worker the result is
+    // delivered through `poseTracker.onResult` the moment it is ready; the
+    // main-thread fallback returns it synchronously from `detect`.
+    const res = poseTracker.detect(now);
+    if (res.updated) handlePoseResult(res);
+    // Keep HUD pacing in step with the measured inference cost (ignore the
+    // warm-up spike of the very first frames)
+    if (poseTracker.avgDetectMs < 500) {
+      frameGate.setCostEstimate(poseTracker.avgDetectMs);
+    }
+    const detectMs = poseDebug ? performance.now() - tDetect : 0;
 
     // Redraw the HUD only when a new camera frame arrived (or while a gesture
     // banner is fading), never while the game canvas covers the camera, and at
     // a pace capped by the inference cost so the HUD never steals pose time.
     let hudMs = 0;
     const hudVisible = !document.body.classList.contains(FULLSCREEN_CLASS);
-    if (hudVisible && (updated || hud.needsRender) && frameGate.shouldProcess(now)) {
+    if (hudVisible && (hudDirty || hud.needsRender) && frameGate.shouldProcess(now)) {
       const tHud = poseDebug ? performance.now() : 0;
       hud.render(video, lastLandmarks, detector, dt);
+      hudDirty = false;
       hudMs = poseDebug ? performance.now() - tHud : 0;
     }
 

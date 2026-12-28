@@ -64,6 +64,18 @@ export const WIDTH_MIN_SAMPLES = 3;
 export const WIDTH_HOLD_MAX_MS = 450;
 /** Diagnostics window for `rejected` (ms). */
 export const REJECT_WINDOW_MS = 1000;
+/**
+ * Slew-rate plausibility limit in shoulder widths per second. A real jump or
+ * sidestep peaks at 2-5 sw/s; the lite model occasionally drops the shoulder
+ * midpoint by 1.5+ sw in a single sample (21 sw/s, journal 13.12.log:
+ * `|dy|` max 2.09, 129 frames over 0.3).
+ */
+export const MAX_SLEW_SW_PER_S = 10.0;
+/**
+ * How long a sustained over-limit motion is rejected before it is accepted as
+ * a real fast move (safety valve so the filter can never lock up).
+ */
+export const SLEW_HOLD_MAX_MS = 300;
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -169,6 +181,10 @@ export class LandmarkSmoother {
   private _rejectedTotal = 0;
   private lastRaw: Landmark[] | null = null;
   private lastRawDelta: { x: number; y: number } | null = null;
+  /** Timestamp of the first over-limit frame of the current burst. */
+  private slewStartMs: number | null = null;
+  /** Timestamp of the previous raw sample (accepted or not). */
+  private lastSampleMs: number | null = null;
 
   /**
    * Frames rejected as implausible in the last `REJECT_WINDOW_MS` (diagnostics):
@@ -213,6 +229,8 @@ export class LandmarkSmoother {
     this._rejectedTotal = 0;
     this.lastRaw = null;
     this.lastRawDelta = null;
+    this.slewStartMs = null;
+    this.lastSampleMs = null;
   }
 
   /**
@@ -232,6 +250,10 @@ export class LandmarkSmoother {
     this.nowMs = timestampMs;
     this.pruneRejects();
 
+    // Sample-to-sample dt, not the gap since the last accepted frame: a burst
+    // of glitches must stay over the limit instead of earning more time.
+    const sinceMs = this.lastSampleMs === null ? 0 : timestampMs - this.lastSampleMs;
+    this.lastSampleMs = timestampMs;
     const width = poseShoulderWidth(landmarks);
     const ref = this.shoulderWidthRef;
     const hasRef = this.widthHistory.length >= WIDTH_MIN_SAMPLES && ref > 0;
@@ -261,6 +283,35 @@ export class LandmarkSmoother {
     } else if (width > 0) {
       this.widthHistory.push(width);
       if (this.widthHistory.length > WIDTH_WINDOW) this.widthHistory.shift();
+    }
+
+    // Slew-rate plausibility: the body cannot move faster than
+    // `MAX_SLEW_SW_PER_S`, so a sample that jumps further than that relative
+    // to the last good pose is a tracking glitch, not a gesture.
+    if (this.stable !== null && this.stable.length === landmarks.length && width > 0) {
+      if (sinceMs > 0) {
+        const step = shoulderMotion(this.stable, landmarks);
+        const speed = step / width / (sinceMs / 1000);
+        if (speed > MAX_SLEW_SW_PER_S) {
+          if (this.slewStartMs === null) this.slewStartMs = timestampMs;
+          if (timestampMs - this.slewStartMs < SLEW_HOLD_MAX_MS) {
+            // Hold the last good pose (this is a glitch, not a move): the
+            // detector keeps a continuous sample stream, and a single-frame
+            // teleport can never reach it.
+            this.countReject(timestampMs);
+            return this.stable;
+          }
+          // Sustained for the whole hold window: it is a real (very fast) move.
+          this.slewStartMs = null;
+          this.medianHistory = [];
+          this.lastRaw = null;
+          this.lastRawDelta = null;
+          this.stable = landmarks;
+          this.lastTimestampMs = timestampMs;
+          return this.stable;
+        }
+        this.slewStartMs = null;
+      }
     }
 
     this.medianHistory.push(landmarks);

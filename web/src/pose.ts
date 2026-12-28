@@ -15,6 +15,14 @@ import type { PoseWorkerRequest, PoseWorkerResponse } from './poseWorker';
 
 export type PoseDelegate = 'GPU' | 'CPU';
 
+export interface PoseResult {
+  frame: Frame | null;
+  rawLandmarks: Landmark[] | null;
+  updated: boolean;
+  /** Milliseconds from starting to capture the frame to the filtered pose. */
+  latencyMs: number;
+}
+
 const DEFAULT_WASM_PATH =
   'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
 const DEFAULT_MODEL_PATH =
@@ -23,6 +31,13 @@ const DEFAULT_MODEL_PATH =
 const WORKER_INIT_TIMEOUT_MS = 25000;
 /** Worker frame errors tolerated before giving up on the worker. */
 const WORKER_MAX_FRAME_ERRORS = 3;
+/**
+ * Watchdogs for the two places where the frame pump used to get stuck
+ * (journal 13.12.log: dt spikes to 167/184/553 ms): a bitmap capture that never
+ * resolves, and a worker frame that is never answered.
+ */
+const CAPTURE_TIMEOUT_MS = 600;
+const WORKER_FRAME_TIMEOUT_MS = 3000;
 
 /** Reports the real WebGL renderer so a software fallback is easy to spot. */
 function describeGlRenderer(): string {
@@ -55,6 +70,15 @@ export class PoseTracker {
   private capturing = false;
   private workerFrameErrors = 0;
   private pendingResult: { landmarks: Landmark[] | null; timestampMs: number } | null = null;
+  private pendingLatencyMs = 0;
+  private inFlightStartedAt = 0;
+  private captureStartedAt = 0;
+  private queuedResult: PoseResult | null = null;
+  /**
+   * Called the moment a worker result is decoded, off the animation-frame
+   * grid: polling from rAF added up to 16 ms of dead time to every gesture.
+   */
+  onResult: ((res: PoseResult) => void) | null = null;
   private initParams: { wasmPath: string; modelPath: string; preferred: PoseDelegate } | null = null;
   private workerInitDone = false;
   private workerGlRenderer = '';
@@ -166,6 +190,9 @@ export class PoseTracker {
         if (msg.type === 'result') {
           this.workerInFlight = false;
           this.pendingResult = { landmarks: msg.landmarks, timestampMs: msg.timestampMs };
+          this.pendingLatencyMs =
+            this.inFlightStartedAt > 0 ? performance.now() - this.inFlightStartedAt : 0;
+          this.inFlightStartedAt = 0;
           if (msg.ms > 0) {
             this.detectMsAvg =
               this.detectMsAvg === 0 ? msg.ms : this.detectMsAvg * 0.9 + msg.ms * 0.1;
@@ -175,6 +202,7 @@ export class PoseTracker {
           // wait cost up to 16 ms per inference cycle (a fifth of the cycle at
           // 14 Hz), i.e. a stale frame reached the detector.
           this.submitFrame(performance.now());
+          this.drainPending();
           return;
         }
         if (msg.type === 'error') {
@@ -318,11 +346,7 @@ export class PoseTracker {
     }
   }
 
-  detect(timestampMs: number): {
-    frame: Frame | null;
-    rawLandmarks: Landmark[] | null;
-    updated: boolean;
-  } {
+  detect(timestampMs: number): PoseResult {
     if (this.workerReady && this.videoElement) {
       return this.detectViaWorker(timestampMs);
     }
@@ -333,35 +357,71 @@ export class PoseTracker {
    * Worker path: submit the newest camera frame when the worker is idle and
    * consume whatever result finished, so the call itself never blocks.
    */
-  private detectViaWorker(timestampMs: number): {
-    frame: Frame | null;
-    rawLandmarks: Landmark[] | null;
-    updated: boolean;
-  } {
+  private detectViaWorker(timestampMs: number): PoseResult {
     this.submitFrame(timestampMs);
-
-    const pending = this.pendingResult;
-    if (!pending) {
-      return { frame: null, rawLandmarks: null, updated: false };
+    if (this.onResult) {
+      // With a listener installed results are delivered the moment the worker
+      // answers, so there is nothing left to poll here.
+      return { frame: null, rawLandmarks: null, updated: false, latencyMs: 0 };
     }
+    this.drainPending();
+    const res = this.queuedResult;
+    this.queuedResult = null;
+    return res ?? { frame: null, rawLandmarks: null, updated: false, latencyMs: 0 };
+  }
+
+  /** Filter the finished worker result and hand it over (callback or poll). */
+  private drainPending(): void {
+    const pending = this.pendingResult;
+    if (!pending) return;
     this.pendingResult = null;
+    const latencyMs = this.pendingLatencyMs;
+    this.pendingLatencyMs = 0;
+
+    let res: PoseResult;
     if (!pending.landmarks) {
       this.smoother.reset();
-      return { frame: null, rawLandmarks: null, updated: true };
+      res = { frame: null, rawLandmarks: null, updated: true, latencyMs };
+    } else {
+      const smoothed = this.smoother.push(pending.landmarks, pending.timestampMs);
+      res =
+        smoothed === null
+          ? { frame: null, rawLandmarks: null, updated: true, latencyMs }
+          : {
+              frame: Frame.fromMediaPipe(smoothed, pending.timestampMs / 1000.0),
+              rawLandmarks: smoothed,
+              updated: true,
+              latencyMs,
+            };
     }
-    const smoothed = this.smoother.push(pending.landmarks, pending.timestampMs);
-    if (!smoothed) {
-      return { frame: null, rawLandmarks: null, updated: true };
+
+    if (this.onResult) {
+      this.onResult(res);
+    } else {
+      this.queuedResult = res;
     }
-    const frame = Frame.fromMediaPipe(smoothed, pending.timestampMs / 1000.0);
-    return { frame, rawLandmarks: smoothed, updated: true };
   }
 
   /** Send the newest camera frame to the worker unless one is already in flight. */
   private submitFrame(timestampMs: number): void {
     const video = this.videoElement;
+    if (!video) return;
+    const now = performance.now();
+    // Watchdogs: never let a lost bitmap promise or a mute worker freeze the
+    // sample stream for good.
+    if (this.capturing && this.captureStartedAt > 0 && now - this.captureStartedAt > CAPTURE_TIMEOUT_MS) {
+      this.capturing = false;
+    }
     if (
-      !video ||
+      this.workerInFlight &&
+      this.inFlightStartedAt > 0 &&
+      now - this.inFlightStartedAt > WORKER_FRAME_TIMEOUT_MS
+    ) {
+      console.warn('Pose worker frame timed out; falling back to the main thread');
+      this.dropWorkerAndFallBack();
+      return;
+    }
+    if (
       this.workerInFlight ||
       this.capturing ||
       video.readyState < 2 ||
@@ -372,6 +432,8 @@ export class PoseTracker {
     this.lastVideoTime = video.currentTime;
     this.capturing = true;
     const submitTimestamp = timestampMs;
+    this.inFlightStartedAt = now;
+    this.captureStartedAt = now;
     createImageBitmap(video)
       .then((bitmap) => {
         this.capturing = false;
@@ -393,17 +455,13 @@ export class PoseTracker {
       });
   }
 
-  private detectSync(timestampMs: number): {
-    frame: Frame | null;
-    rawLandmarks: Landmark[] | null;
-    updated: boolean;
-  } {
+  private detectSync(timestampMs: number): PoseResult {
     if (!this.landmarker || !this.videoElement || this.videoElement.readyState < 2) {
-      return { frame: null, rawLandmarks: null, updated: false };
+      return { frame: null, rawLandmarks: null, updated: false, latencyMs: 0 };
     }
 
     if (this.videoElement.currentTime === this.lastVideoTime) {
-      return { frame: null, rawLandmarks: null, updated: false };
+      return { frame: null, rawLandmarks: null, updated: false, latencyMs: 0 };
     }
     this.lastVideoTime = this.videoElement.currentTime;
 
@@ -416,15 +474,15 @@ export class PoseTracker {
     this.detectMsAvg = this.detectMsAvg === 0 ? ms : this.detectMsAvg * 0.9 + ms * 0.1;
 
     if (!result.landmarks || result.landmarks.length === 0) {
-      return { frame: null, rawLandmarks: null, updated: true };
+      return { frame: null, rawLandmarks: null, updated: true, latencyMs: ms };
     }
 
     const landmarks = result.landmarks[0];
     const smoothed = this.smoother.push(landmarks, timestampMs);
     if (!smoothed) {
-      return { frame: null, rawLandmarks: null, updated: true };
+      return { frame: null, rawLandmarks: null, updated: true, latencyMs: ms };
     }
     const frame = Frame.fromMediaPipe(smoothed, timestampMs / 1000.0);
-    return { frame, rawLandmarks: smoothed, updated: true };
+    return { frame, rawLandmarks: smoothed, updated: true, latencyMs: ms };
   }
 }

@@ -51,6 +51,15 @@ const SCALE_SMOOTH_TAU = 0.5;
 const SCALE_MIN_FACTOR = 0.5;
 const SCALE_MAX_FACTOR = 2.0;
 /**
+ * A persistent distance change re-seats the baseline: the player stepped
+ * towards or away from the camera and the calibrated width is stale (journal
+ * 13.12.log: baseSw 0.25 vs live 0.41 for 70 s, `lsw/base` out of range in 298
+ * frames, dx/dy normalized by the wrong body size).
+ */
+const DISTANCE_RESEAT_UP = 1.4;
+const DISTANCE_RESEAT_DOWN = 0.7;
+const DISTANCE_RESEAT_SEC = 1.0;
+/**
  * How long a displaced but motionless person is accepted as the new neutral
  * pose. Without this a one-off posture change (leaning, stepping closer, a
  * nudged camera) leaves `dy` permanently above the threshold and every tiny
@@ -72,6 +81,12 @@ const QUIET_VEL_FACTOR = 1.25;
 const MAX_ABS_DISPLACEMENT = 2.5;
 /** Upper bound on the smoothed vertical velocity (shoulder widths / s). */
 const MAX_ABS_VELOCITY = 6.0;
+/**
+ * Minimum spacing between lane events. Hysteresis alone let the lane flag
+ * chatter when the body hovered at the threshold (journal 13.12.log: LANE
+ * events 0.27 s apart, and two events inside one frame on a centre crossing).
+ */
+const LANE_COOLDOWN_SEC = 0.35;
 
 function clampAbs(value: number, limit: number): number {
   return Math.max(-limit, Math.min(limit, value));
@@ -107,11 +122,22 @@ export class GestureDetector {
 
   /** Vertical channel arms again once the player is back near neutral. */
   private _verticalArmed: boolean = true;
+  /**
+   * Side of the baseline the pose was on when the last vertical gesture fired
+   * (+1 jump, -1 duck, 0 armed). A countermovement jump leaves a duck faster
+   * than the sampling rate: the pose crosses the neutral band between two
+   * frames and was never sampled inside it, so the channel stayed disarmed and
+   * a real jump produced DUCK and no JUMP at all (journal 14.38 + webcam
+   * harness). Crossing to the other side re-arms it in one frame.
+   */
+  private _verticalArmedSide: number = 0;
   /** How long the vertical channel has been motionless (seconds). */
   private _verticalQuietTime: number = 0.0;
   /** Smoothed velocity of the anchor itself (not of dy, which the baseline moves). */
   private _smoothedAnchorVelY: number = 0.0;
   private _prevShoulderY: number | null = null;
+  /** How long the live body scale has been far from the calibrated one. */
+  private _distanceDriftTime: number = 0.0;
 
   // Calibration accumulation
   private _calibStartTime: number | null = null;
@@ -142,6 +168,7 @@ export class GestureDetector {
   private _lastJumpTime: number = -1e9;
   private _lastDuckTime: number = -1e9;
   private _lastHoverboardTime: number = -1e9;
+  private _lastLaneTime: number = -1e9;
   private _wristTouchStartTime: number | null = null;
   private _hoverboardFiredForTouch: boolean = false;
 
@@ -156,6 +183,7 @@ export class GestureDetector {
   duckVelThresh: number;
   jumpCooldownSec: number;
   duckCooldownSec: number;
+  laneCooldownSec: number;
 
   constructor(config?: Partial<GestureConfig>) {
     this.config = {
@@ -171,6 +199,7 @@ export class GestureDetector {
     this.duckVelThresh = this.baseDuckVelThresh;
     this.jumpCooldownSec = this.baseJumpCooldownSec;
     this.duckCooldownSec = this.baseDuckCooldownSec;
+    this.laneCooldownSec = LANE_COOLDOWN_SEC;
   }
 
   setSpeedMultiplier(scale: number): void {
@@ -180,6 +209,7 @@ export class GestureDetector {
     this.duckVelThresh = this.baseDuckVelThresh * clamped;
     this.jumpCooldownSec = this.baseJumpCooldownSec / clamped;
     this.duckCooldownSec = this.baseDuckCooldownSec / clamped;
+    this.laneCooldownSec = LANE_COOLDOWN_SEC / clamped;
   }
 
   get calibrationProgress(): number {
@@ -238,6 +268,7 @@ export class GestureDetector {
 
   resetLane(): void {
     this.currentLane = 0;
+    this._lastLaneTime = -1e9;
   }
 
   recalibrate(): void {
@@ -252,6 +283,7 @@ export class GestureDetector {
     this._calibShoulderYSamples = [];
     this._calibSwSamples = [];
     this.currentLane = 0;
+    this._lastLaneTime = -1e9;
     this.lastDy = 0.0;
     this.lastVelY = 0.0;
     this.lastDx = 0.0;
@@ -259,9 +291,11 @@ export class GestureDetector {
     this._smoothedVelY = 0.0;
     this.scaleSw = this.baseSw;
     this._verticalArmed = true;
+    this._verticalArmedSide = 0;
     this._verticalQuietTime = 0.0;
     this._smoothedAnchorVelY = 0.0;
     this._prevShoulderY = null;
+    this._distanceDriftTime = 0.0;
     this._wristTouchStartTime = null;
     this._hoverboardFiredForTouch = false;
     this.lastDistanceStatus = DistanceStatus.UNKNOWN;
@@ -359,6 +393,7 @@ export class GestureDetector {
       this._smoothedVelY = 0.0;
       this.scaleSw = this.baseSw;
       this._verticalArmed = true;
+      this._verticalArmedSide = 0;
       this._verticalQuietTime = 0.0;
       this._smoothedAnchorVelY = 0.0;
       this._prevShoulderY = null;
@@ -395,6 +430,29 @@ export class GestureDetector {
       const scaleAlpha = 1.0 - Math.exp(-scaleDt / SCALE_SMOOTH_TAU);
       this.scaleSw += scaleAlpha * (rawSw - this.scaleSw);
     }
+    // Persistent distance change: re-seat the whole baseline on the new body
+    // size instead of normalizing a 0.41-wide body by a 0.25-wide reference.
+    const scaleRatio = this.baseSw > 1e-4 ? this.scaleSw / this.baseSw : 1.0;
+    if (scaleRatio > DISTANCE_RESEAT_UP || scaleRatio < DISTANCE_RESEAT_DOWN) {
+      this._distanceDriftTime += Math.min(Math.max(dt, 0.0), RECENTER_MAX_DT);
+    } else {
+      this._distanceDriftTime = 0.0;
+    }
+    if (this._distanceDriftTime >= DISTANCE_RESEAT_SEC) {
+      this.baseSw = rawSw > 1e-4 ? rawSw : this.scaleSw;
+      this.baseShoulderX = shoulderX;
+      this.baseShoulderY = shoulderY;
+      this.baseX = torsoX;
+      this.baseY = torsoY;
+      this.currentLane = 0;
+      this._distanceDriftTime = 0.0;
+      this._verticalQuietTime = 0.0;
+      this._verticalArmed = true;
+      this._verticalArmedSide = 0;
+      this._smoothedVelY = 0.0;
+      this.lastDy = 0.0;
+    }
+
     const swMin = this.baseSw * SCALE_MIN_FACTOR;
     const swMax = this.baseSw * SCALE_MAX_FACTOR;
     const norm = Math.min(Math.max(this.scaleSw, swMin), swMax);
@@ -443,7 +501,7 @@ export class GestureDetector {
     this._lastTimestamp = timestamp;
 
     // 1. Lane detection with hysteresis
-    const laneEvents = this._updateLane(dx);
+    const laneEvents = this._updateLane(dx, timestamp);
     for (const ev of laneEvents) {
       events.push(ev);
     }
@@ -471,6 +529,7 @@ export class GestureDetector {
       events.push(GestureEvent.JUMP);
       this._lastJumpTime = timestamp;
       this._verticalArmed = false;
+      this._verticalArmedSide = 1;
       this._verticalQuietTime = 0.0;
     }
     // 3. Duck detection
@@ -486,6 +545,7 @@ export class GestureDetector {
       events.push(GestureEvent.DUCK);
       this._lastDuckTime = timestamp;
       this._verticalArmed = false;
+      this._verticalArmedSide = -1;
       this._verticalQuietTime = 0.0;
     }
 
@@ -514,8 +574,16 @@ export class GestureDetector {
     // the player leaned, stepped closer, nudged the camera. Accepting it keeps
     // dy near zero so small wobbles do not cross the threshold.
     const absorbed = this._verticalQuietTime >= STILL_ABSORB_SEC;
-    if (nearNeutral || absorbed) {
+    // The pose reached the other side of the baseline: the previous vertical
+    // move is over (it was released, not repeated), so the channel is armed
+    // again even if the neutral band fell between two samples.
+    const crossedOver =
+      this._verticalArmedSide !== 0 &&
+      Math.sign(dy) !== 0 &&
+      Math.sign(dy) !== this._verticalArmedSide;
+    if (nearNeutral || absorbed || crossedOver) {
       this._verticalArmed = true;
+      this._verticalArmedSide = 0;
     }
 
     const idleInCenter =
@@ -546,38 +614,40 @@ export class GestureDetector {
     return events;
   }
 
-  private _updateLane(dx: number): GestureEvent[] {
+  private _updateLane(dx: number, timestamp: number): GestureEvent[] {
     const events: GestureEvent[] = [];
+    // One step per frame: a move across the centre is two steps (into the
+    // centre, then into the far lane), and the second one waits for the
+    // cooldown. The lane index always reflects what was actually reported,
+    // so the game and the detector cannot drift apart.
+    if (timestamp - this._lastLaneTime < this.laneCooldownSec) {
+      return events;
+    }
+    const emit = (ev: GestureEvent): void => {
+      this._lastLaneTime = timestamp;
+      events.push(ev);
+    };
 
     if (this.currentLane === 0) {
       if (dx >= this.config.enter_lane_thresh) {
         this.currentLane = 1;
-        events.push(GestureEvent.LANE_RIGHT);
+        emit(GestureEvent.LANE_RIGHT);
       } else if (dx <= -this.config.enter_lane_thresh) {
         this.currentLane = -1;
-        events.push(GestureEvent.LANE_LEFT);
+        emit(GestureEvent.LANE_LEFT);
       }
     } else if (this.currentLane === 1) {
       if (dx <= this.config.exit_lane_thresh) {
-        if (dx <= -this.config.enter_lane_thresh) {
-          this.currentLane = -1;
-          events.push(GestureEvent.LANE_LEFT);
-          events.push(GestureEvent.LANE_LEFT);
-        } else {
-          this.currentLane = 0;
-          events.push(GestureEvent.LANE_LEFT);
-        }
+        // Crossing the centre stops at lane 0 for this frame; the next frame
+        // (dx still <= -enter) turns it into a second LANE_LEFT after the
+        // cooldown — or nothing at all if the player came back.
+        this.currentLane = 0;
+        emit(GestureEvent.LANE_LEFT);
       }
     } else if (this.currentLane === -1) {
       if (dx >= -this.config.exit_lane_thresh) {
-        if (dx >= this.config.enter_lane_thresh) {
-          this.currentLane = 1;
-          events.push(GestureEvent.LANE_RIGHT);
-          events.push(GestureEvent.LANE_RIGHT);
-        } else {
-          this.currentLane = 0;
-          events.push(GestureEvent.LANE_RIGHT);
-        }
+        this.currentLane = 0;
+        emit(GestureEvent.LANE_RIGHT);
       }
     }
 
