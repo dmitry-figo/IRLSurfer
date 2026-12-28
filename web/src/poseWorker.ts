@@ -74,6 +74,34 @@ const ctx = self as unknown as WorkerScope;
 
 let landmarker: PoseLandmarker | null = null;
 
+/**
+ * Reusable 2D canvas for frames sent to the GPU graph.
+ *
+ * `detectForVideo(imageBitmap)` never returns from inside a worker on the
+ * reference laptop (Intel UHD 630, both headless and headed): the worker posts
+ * `ready`, receives the frame, then goes silent forever — the main-thread
+ * watchdog drops it after 3 s and inference falls back to the main thread.
+ * Handing the graph an OffscreenCanvas that has the bitmap drawn onto it works
+ * instead.
+ */
+let frameCanvas: OffscreenCanvas | null = null;
+let frameCtx: OffscreenCanvasRenderingContext2D | null = null;
+
+function toCanvas(bitmap: ImageBitmap): OffscreenCanvas {
+  if (
+    !frameCanvas ||
+    !frameCtx ||
+    frameCanvas.width !== bitmap.width ||
+    frameCanvas.height !== bitmap.height
+  ) {
+    frameCanvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    frameCtx = frameCanvas.getContext('2d');
+  }
+  frameCtx?.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return frameCanvas;
+}
+
 async function createLandmarker(
   wasmPath: string,
   modelPath: string,
@@ -149,9 +177,11 @@ ctx.onmessage = (event: MessageEvent<PoseWorkerRequest>) => {
     }
     const t0 = performance.now();
     try {
-      const result = landmarker.detectForVideo(msg.bitmap, msg.timestampMs);
+      const result = landmarker.detectForVideo(
+        toCanvas(msg.bitmap),
+        msg.timestampMs,
+      );
       const ms = performance.now() - t0;
-      msg.bitmap.close();
       const landmarks = result.landmarks && result.landmarks.length > 0
         ? result.landmarks[0].map((lm) => ({
             x: lm.x,

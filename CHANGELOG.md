@@ -10,6 +10,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **A jump crouch is no longer reported as a duck** (`src/duckGate.ts`): the detector's
+  countermovement crouch and a real tuck are told apart by depth, not by time. A DUCK is
+  passed on only once the shoulders are 0.8 sw down (a real squat reads ~0.8 sw in
+  `15.44-distilled.log`, while a jump's half-crouch stays near 0.3): if the DUCK frame is
+  already that deep it is reported at once, if the squat keeps going down it is reported the
+  moment it reaches the depth, and a half-crouch that comes back up (or leaps) inside 600 ms
+  is dropped with no delay. Live MediaPipe: a 0.55 sw crouch and a 0.30 sw crouch→leap report
+  no DUCK at all (was `DUCK`+`JUMP`). Tests: `tests/duckGate.test.ts`,
+  `tests/gestureJumpRearm.test.ts`.
+- **Cheaper jump in the web runtime** (`GAMEPLAY_GESTURE_CONFIG` in `src/config.ts`, used by
+  `main.ts`): `jump_dy_thresh` 0.22 → 0.15 and `jump_vel_thresh` 0.60 → 0.40, so a jump needs
+  ~1/3 less effort and no big countermovement crouch. The shared `config/gestures.json`
+  (Python reference + parity tests) is untouched. Live MediaPipe: a 0.30 sw crouch followed by
+  a 0.20 sw leap now reports `JUMP` at dy=0.15 vel=0.44 (old thresholds rejected it). Tests:
+  `tests/gameplayTuning.test.ts`.
+- **GPU pose worker hang detected instead of silently blocking**: on the reference laptop the
+  worker answers `ready` and then the first `detectForVideo` never returns (ImageBitmap and
+  OffscreenCanvas, headless and headed; CPU in the worker works but 290 ms/frame). The watchdog
+  now remembers the hang (`posePrefs.ts`) so later launches skip the worker: startup to a live
+  pose stream 10.7 s → 3.2 s. `?delegate=gpu` still retries it. Tests:
+  `tests/poseWorkerPrefs.test.ts`.
 - **Jumps lost after a countermovement crouch**: the vertical channel was re-armed only by a
   sample inside the neutral band (`|dy| ≤ 0.11`), so a leap that crossed the baseline between two
   samples (crouch → up faster than the frame rate) fired `DUCK` and never `JUMP`. Crossing to the

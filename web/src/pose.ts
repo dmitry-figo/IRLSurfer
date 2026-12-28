@@ -79,6 +79,8 @@ export class PoseTracker {
    * grid: polling from rAF added up to 16 ms of dead time to every gesture.
    */
   onResult: ((res: PoseResult) => void) | null = null;
+  /** Called when the worker was ready but a frame never came back (hang). */
+  onWorkerHang: (() => void) | null = null;
   private initParams: { wasmPath: string; modelPath: string; preferred: PoseDelegate } | null = null;
   private workerInitDone = false;
   private workerGlRenderer = '';
@@ -119,8 +121,12 @@ export class PoseTracker {
   ): Promise<void> {
     this.initParams = { wasmPath, modelPath, preferred };
 
-    // Preferred path: run inference in a worker so the game loop never stalls
-    const workerOk = await this.initWorker(wasmPath, modelPath, workerDelegates);
+    // Preferred path: run inference in a worker so the game loop never stalls.
+    // An empty delegate list means "known broken here, skip the worker".
+    const workerOk =
+      workerDelegates.length > 0
+        ? await this.initWorker(wasmPath, modelPath, workerDelegates)
+        : false;
     if (workerOk) {
       if (import.meta.env.DEV) {
         console.info(
@@ -418,6 +424,7 @@ export class PoseTracker {
       now - this.inFlightStartedAt > WORKER_FRAME_TIMEOUT_MS
     ) {
       console.warn('Pose worker frame timed out; falling back to the main thread');
+      this.onWorkerHang?.();
       this.dropWorkerAndFallBack();
       return;
     }

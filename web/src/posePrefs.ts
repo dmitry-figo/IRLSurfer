@@ -79,3 +79,39 @@ export function workerDelegateOrder(search: string): PoseDelegateName[] {
   if (explicit === 'GPU') return ['GPU', 'CPU'];
   return ['GPU', 'CPU'];
 }
+
+/**
+ * The pose worker's GPU graph deadlocks on the reference laptop: the worker
+ * answers `ready` and then the first `detectForVideo` never returns (CDP
+ * measurement, Intel UHD 630: hangs with an ImageBitmap and with an
+ * OffscreenCanvas, headless and headed; CPU inside the worker works but takes
+ * ~290 ms a frame). Until the watchdog drops it the app runs blind, and the
+ * main-thread fallback has to be initialized afterwards (~5 s of startup).
+ * The failure is remembered so later launches go straight to the main thread;
+ * an explicit `?delegate=gpu` still retries the worker.
+ */
+export const POSE_WORKER_KEY = 'irlsurfer_pose_worker_broken';
+
+/** Should the GPU pose worker be tried at all? */
+export function workerAllowed(
+  search: string,
+  storage?: StorageLike | null,
+): boolean {
+  if (delegateFromQuery(search) === 'GPU') return true;
+  if (!storage) return true;
+  try {
+    return storage.getItem(POSE_WORKER_KEY) !== 'broken';
+  } catch {
+    return true;
+  }
+}
+
+/** Remember that the GPU worker hung (worker was ready, no frame came back). */
+export function rememberWorkerFailure(storage?: StorageLike | null): void {
+  if (!storage) return;
+  try {
+    storage.setItem(POSE_WORKER_KEY, 'broken');
+  } catch {
+    // ignore quota / private mode errors
+  }
+}

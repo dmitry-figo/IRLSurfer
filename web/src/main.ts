@@ -5,11 +5,19 @@
  */
 
 import { GestureDetector, DetectorState, DistanceStatus, GestureEvent } from './detector';
+import { GAMEPLAY_GESTURE_CONFIG } from './config';
+import { DuckGate } from './duckGate';
 import { GameRunner } from './game';
 import { CameraHUD } from './hud';
 import { PoseTracker, PoseResult } from './pose';
 import { FrameGate } from './frameGate';
-import { preferredDelegate, rememberDelegate, workerDelegateOrder } from './posePrefs';
+import {
+  preferredDelegate,
+  rememberDelegate,
+  workerAllowed,
+  workerDelegateOrder,
+  rememberWorkerFailure,
+} from './posePrefs';
 import { Landmark } from './landmarks';
 import { getLang, toggleLang, t } from './i18n';
 import { applyTranslations } from './i18n-dom';
@@ -113,9 +121,14 @@ const poseDebug =
   });
 
   // Initialize Detector & HUD
-  const detector = new GestureDetector();
+  // Cheaper jump than the shared reference config (see config.ts).
+  const detector = new GestureDetector(GAMEPLAY_GESTURE_CONFIG);
+  const duckGate = new DuckGate();
   const hud = new CameraHUD(hudCanvas);
   const poseTracker = new PoseTracker();
+  // The GPU pose worker deadlocks on some machines (see posePrefs.ts): once it
+  // does, stop wasting ~5 s of startup on it in later launches.
+  poseTracker.onWorkerHang = () => rememberWorkerFailure(safeStorage());
 
   // Mode defaults to keyboard on startup: isolate input detector
   detector.pause();
@@ -565,6 +578,7 @@ const poseDebug =
   // Recalibrate
   btnRecalibrate.addEventListener('click', () => {
     detector.recalibrate();
+    duckGate.reset();
   });
 
   // Global UX Hotkeys: P (pause), R (restart), M (mute), C (recalibrate), F (fullscreen), 1 (keyboard), 2 (webcam), ? (drawer), Esc (close drawer), [/] (speed)
@@ -657,7 +671,9 @@ const poseDebug =
           undefined,
           undefined,
           preferredPoseDelegate(),
-          workerDelegateOrder(window.location.search),
+          workerAllowed(window.location.search, safeStorage())
+            ? workerDelegateOrder(window.location.search)
+            : [],
         );
         rememberPoseDelegate();
       }
@@ -751,7 +767,10 @@ const poseDebug =
     if (frame) {
       const tProc = poseDebug ? performance.now() : 0;
       const wasCalibrating = detector.state === DetectorState.CALIBRATING;
-      const events = detector.processFrame(frame);
+      const rawEvents = detector.processFrame(frame);
+      // A jump's half-crouch arrives as DUCK; only a real (deep) tuck is passed
+      // on (see duckGate.ts).
+      const events = duckGate.push(rawEvents, now, detector.lastDy);
       if (wasCalibrating && detector.state === DetectorState.ACTIVE) {
         // Calibration finished: move on to the game canvas automatically
         goToStage('calibrationDone');

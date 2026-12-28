@@ -87,7 +87,6 @@ const MAX_ABS_VELOCITY = 6.0;
  * events 0.27 s apart, and two events inside one frame on a centre crossing).
  */
 const LANE_COOLDOWN_SEC = 0.35;
-
 function clampAbs(value: number, limit: number): number {
   return Math.max(-limit, Math.min(limit, value));
 }
@@ -395,7 +394,7 @@ export class GestureDetector {
       this._verticalArmed = true;
       this._verticalArmedSide = 0;
       this._verticalQuietTime = 0.0;
-      this._smoothedAnchorVelY = 0.0;
+        this._smoothedAnchorVelY = 0.0;
       this._prevShoulderY = null;
       this._lastTimestamp = timestamp;
       this.state = DetectorState.ACTIVE;
@@ -450,7 +449,7 @@ export class GestureDetector {
       this._verticalArmed = true;
       this._verticalArmedSide = 0;
       this._smoothedVelY = 0.0;
-      this.lastDy = 0.0;
+        this.lastDy = 0.0;
     }
 
     const swMin = this.baseSw * SCALE_MIN_FACTOR;

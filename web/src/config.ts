@@ -41,3 +41,16 @@ export const DEFAULT_GESTURE_CONFIG: GestureConfig = {
   min_shoulder_width: Number(rawGesturesJson.min_shoulder_width ?? 0.14),
   max_shoulder_width: Number(rawGesturesJson.max_shoulder_width ?? 0.45),
 };
+
+/**
+ * Gameplay tuning for the web runtime only: a jump should cost less effort, so
+ * the jump thresholds are ~30 % lower than the shared reference config
+ * (`config/gestures.json`, which also drives the Python detector and the
+ * cross-language parity tests and therefore stays untouched). With a cheaper
+ * jump the player no longer needs a big countermovement crouch, and the crouch
+ * that remains stays far above the duck depth (`duckGate.ts`, 0.8 sw).
+ */
+export const GAMEPLAY_GESTURE_CONFIG: Partial<GestureConfig> = {
+  jump_dy_thresh: 0.15,
+  jump_vel_thresh: 0.4,
+};
