@@ -234,8 +234,8 @@ export function drawHatIcon(
     // California guy's backwards coral-red snapback — the very same cap the
     // character wears on his head (shared drawStreetCap art).
     ctx.save();
-    ctx.translate(2.8, 4.6);
-    ctx.scale(1.3, 1.3);
+    ctx.translate(2.4, 5.2);
+    ctx.scale(1.35, 1.35);
     drawStreetCap(ctx);
     ctx.restore();
   }

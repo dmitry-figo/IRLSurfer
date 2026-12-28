@@ -2393,11 +2393,13 @@ export class RunnerGame {
       ctx.lineTo(5, hipY);
       ctx.stroke();
 
-      // Knee fabric highlights
+      // Knee fabric highlights (separate paths: no straight strut between knees)
       ctx.strokeStyle = '#334155';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.arc(-boardWidth * 0.18, -16, 2, 0, Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
       ctx.arc(boardWidth * 0.15, -16, 2, 0, Math.PI);
       ctx.stroke();
 

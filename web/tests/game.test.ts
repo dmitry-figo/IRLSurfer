@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { GameState, ObstacleType, RunnerGame, SoundEffects } from '../src/game';
 
 describe('GameState Logic & Physics Unit Tests', () => {
@@ -183,6 +184,18 @@ describe('GameState Logic & Physics Unit Tests', () => {
     expect(outcome.coinCollected).toBe(true);
     expect(state.coins).toBe(1);
     expect(state.score).toBeGreaterThan(initialScore + 40);
+  });
+
+  describe('Surfer look render guards', () => {
+    it('draws knee highlights in separate paths (no strut between the legs)', () => {
+      const src = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
+      const blocks = src.split('ctx.beginPath()');
+      for (const block of blocks) {
+        const path = block.split('ctx.stroke()')[0].split('ctx.fill()')[0];
+        const semicircles = path.match(/\.arc\([^)]*Math\.PI\)/g) ?? [];
+        expect(semicircles.length, 'one open half-circle arc per path').toBeLessThanOrEqual(1);
+      }
+    });
   });
 
   describe('Speed Multiplier Controller Tests', () => {
