@@ -20,6 +20,7 @@ import {
   skinMenuLayout,
 } from './skinMenu';
 import { fxPalette } from './skinFx';
+import { drawSurferHead } from './surferLook';
 import {
   DefeatAnimation,
   defeatAnimationFor,
@@ -2365,32 +2366,11 @@ export class RunnerGame {
       ctx.arc(-16, -13, 2.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Head tucked low and forward
-      const headX = 14;
-      const headY = -24;
-      ctx.fillStyle = '#fed7aa'; // Sun-kissed skin
-      ctx.beginPath();
-      ctx.arc(headX, headY, 6.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Backwards Cap (aerodynamically tilted)
-      ctx.fillStyle = '#ef4444'; // Street coral red cap
-      ctx.beginPath();
-      ctx.arc(headX, headY, 7.0, -Math.PI * 0.85, 0.15);
-      ctx.fill();
-      // Backwards visor pointing back
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(headX - 6, headY + 1);
-      ctx.lineTo(headX - 14, headY - 1);
-      ctx.stroke();
-
-      // Street wrap-around shades
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(headX + 1, headY - 1, 7, 2.8);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(headX + 3, headY - 1, 2.5, 1);
+      // Head tucked low and forward (tidy face + backwards cap shared with the menu)
+      ctx.save();
+      ctx.translate(14, -24);
+      drawSurferHead(ctx, 6.5 / 7.5);
+      ctx.restore();
     } else {
       // Authentic 3/4 sideways skate/hoverboard stance:
       // Front foot angled forward, rear foot turned perpendicular, bent knees for suspension
@@ -2478,53 +2458,11 @@ export class RunnerGame {
       ctx.arc(25, -38 + frontArmRise, 2.8, 0, Math.PI * 2);
       ctx.fill();
 
-      // Head & Sun-kissed face
-      const headX = 3;
-      const headY = -56;
-      ctx.fillStyle = '#fed7aa';
-      ctx.beginPath();
-      ctx.arc(headX, headY, 7.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Wind-swept blonde surf hair peeking beneath cap
-      const hairSway = Math.sin(now * 0.008) * 1.5;
-      ctx.fillStyle = '#fef08a';
-      ctx.beginPath();
-      ctx.arc(headX - 4 + hairSway, headY + 4, 3.5, 0, Math.PI * 2);
-      ctx.arc(headX + hairSway, headY + 6, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Cool Backwards Cap (Vibrant coral red with curved snapback visor pointing backward)
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(headX, headY - 1, 8.0, -Math.PI * 0.9, 0.05);
-      ctx.fill();
-
-      // Snapback arched rear cutout above brim
-      ctx.fillStyle = '#fed7aa';
-      ctx.beginPath();
-      ctx.arc(headX - 6, headY - 1, 2.2, 0, Math.PI);
-      ctx.fill();
-
-      // Visor / curved brim extending BACKWARDS
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.moveTo(headX - 6, headY - 1);
-      ctx.quadraticCurveTo(headX - 10, headY, headX - 15, headY + 1.5);
-      ctx.stroke();
-
-      // Cap top button
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(headX + 1, headY - 9, 1.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Sleek street sunglasses
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(headX + 1, headY - 1.5, 8, 3.2);
-      ctx.fillStyle = '#38bdf8'; // Sky reflection glint
-      ctx.fillRect(headX + 3.5, headY - 1.5, 3, 1.2);
+      // Head & sun-kissed face with tidy features and the backwards cap
+      ctx.save();
+      ctx.translate(3, -56);
+      drawSurferHead(ctx, 1);
+      ctx.restore();
     }
 
     // 9. Wave Shield (Hoverboard Powerup): Glowing particle energy rings around the hoverboard

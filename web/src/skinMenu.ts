@@ -8,6 +8,7 @@
 
 import { t } from './i18n';
 import { Skin } from './skins';
+import { drawStreetCap } from './surferLook';
 
 export interface SkinMenuRect {
   x: number;
@@ -230,32 +231,13 @@ export function drawHatIcon(
     ctx.arc(9.5, -11.5, 4.4, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    // California guy's backwards coral-red snapback cap
-    ctx.fillStyle = '#ef4444';
-    ctx.beginPath();
-    ctx.arc(1, 3, 11.5, Math.PI, Math.PI * 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#991b1b';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-    // snapback visor pointing backwards (to the left)
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath();
-    ctx.moveTo(-10, 2);
-    ctx.quadraticCurveTo(-16, 2.5, -19, 6);
-    ctx.lineTo(-10.5, 6.5);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#991b1b';
-    ctx.stroke();
-    // strap across the forehead and the top button
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(1, 1.4, 12, 3.2);
-    ctx.fillStyle = '#fca5a5';
-    ctx.beginPath();
-    ctx.arc(1, -9.4, 1.8, 0, Math.PI * 2);
-    ctx.fill();
+    // California guy's backwards coral-red snapback — the very same cap the
+    // character wears on his head (shared drawStreetCap art).
+    ctx.save();
+    ctx.translate(2.8, 4.6);
+    ctx.scale(1.3, 1.3);
+    drawStreetCap(ctx);
+    ctx.restore();
   }
 
   ctx.restore();
