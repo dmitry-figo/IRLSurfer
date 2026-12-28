@@ -1195,6 +1195,10 @@ export class RunnerGame {
           w,
           defeat.buried,
         );
+      } else if (defeat && defeatPosePx) {
+        // Reindeer throw in progress (lean, drag, small arc, big arc):
+        // Ded Moroz must be drawn with the scripted pose, not the generic one.
+        drawDedMorozPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj, defeatPosePx);
       } else {
         drawHero(() => drawDedMorozPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj));
       }
