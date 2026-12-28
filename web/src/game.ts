@@ -14,7 +14,8 @@ import {
   DefeatAnimation,
   defeatAnimationFor,
   defeatPose,
-  impactLean,
+  defeatSpeed,
+  dizzyStars,
   impactSlideZ,
   reindeerBiteAmount,
   reindeerKickAmount,
@@ -338,7 +339,9 @@ export class GameState {
         this.defeatElapsed += clampedDt;
         // Impact slide-in: obstacles and coins glide a little further into the
         // hero so the contact is obvious before the scene freezes completely.
-        const dz = impactSlideZ(prevElapsed, this.defeatElapsed);
+        // Generic crashes run 5x faster than the base timeline.
+        const speedScale = defeatSpeed(this.defeatKind);
+        const dz = impactSlideZ(prevElapsed * speedScale, this.defeatElapsed * speedScale);
         if (dz > 0) {
           for (const obs of this.obstacles) obs.z = Math.min(0.98, obs.z + dz);
           for (const coin of this.coinsList) coin.z = Math.min(1.04, coin.z + dz);
@@ -986,7 +989,8 @@ export class RunnerGame {
 
     if (
       (!this.state.isGameOver && !this.state.isPaused) ||
-      (this.state.isGameOver && sceneStillMoving(this.state.defeatElapsed))
+      (this.state.isGameOver &&
+        sceneStillMoving(this.state.defeatElapsed * defeatSpeed(this.state.defeatKind)))
     ) {
       this._trackOffset =
         (this._trackOffset +
@@ -1026,30 +1030,62 @@ export class RunnerGame {
     const horizonY = h * 0.30;
     const vanishX = w * 0.5;
 
-    // Skins without a scripted defeat animation: after the impact slide the
-    // hero stays visibly leaned onto the obstacle (shifted up the track + tilt).
-    const lean =
-      this.state.isGameOver && this.state.defeatKind === 'none'
-        ? impactLean(this.state.defeatElapsed)
-        : 0;
-    const withLean = (drawPlayer: () => void) => {
-      if (
-        lean <= 0.001 ||
-        typeof ctx.translate !== 'function' ||
-        typeof ctx.rotate !== 'function'
-      ) {
+    // Generic defeat choreography for every crash except the New Year reindeer:
+    // impact lean, tumble over a low hurdle, bounce back from a high obstacle.
+    const genericPose =
+      this.state.isGameOver && this.state.defeatKind !== 'reindeer-throw'
+        ? defeatPose(this.state.defeatKind, this.state.defeatElapsed)
+        : null;
+    const canTransform =
+      typeof ctx.translate === 'function' && typeof ctx.rotate === 'function';
+    const drawHero = (drawPlayer: () => void) => {
+      const pose = genericPose;
+      if (!pose) {
         drawPlayer();
         return;
       }
       const anchorX = this.getTrackX(this.state.currentLaneX, 0.88, w, vanishX);
       const anchorY = this.getTrackY(0.88, h, horizonY);
-      ctx.save();
-      ctx.translate(0, -Math.max(18, h * 0.042) * lean);
-      ctx.translate(anchorX, anchorY);
-      ctx.rotate(0.24 * lean);
-      ctx.translate(-anchorX, -anchorY);
-      drawPlayer();
-      ctx.restore();
+      const dx = pose.x * w;
+      const dy = -pose.y * h;
+      const pivotY = anchorY - 14 + dy;
+      const drawPosed = () => {
+        if (!canTransform) {
+          drawPlayer();
+          return;
+        }
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.translate(anchorX, anchorY - 14);
+        ctx.rotate(pose.rotation);
+        ctx.translate(-anchorX, -(anchorY - 14));
+        drawPlayer();
+        ctx.restore();
+      };
+      if (pose.buried > 0) {
+        // Head-first in the snow: hide everything below the snow line and
+        // cover it with a drift so only the legs with the board stick out.
+        const crestY = anchorY + dy - 2;
+        if (canTransform && typeof ctx.clip === 'function' && typeof ctx.rect === 'function') {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 0, w, crestY);
+          ctx.clip();
+          drawPosed();
+          ctx.restore();
+        } else {
+          drawPosed();
+        }
+        drawSnowdriftMound(ctx, anchorX + dx, anchorY + dy, w, pose.buried);
+      } else {
+        drawPosed();
+      }
+      if (pose.stars > 0) {
+        const headDist = Math.max(44, h * 0.082);
+        const headX = anchorX + dx + Math.sin(pose.rotation) * headDist;
+        const headY = pivotY - Math.cos(pose.rotation) * headDist;
+        this.drawDizzyStars(ctx, headX, headY, this.state.defeatElapsed, pose.stars);
+      }
     };
 
     if (this._skin === 'christmas') {
@@ -1071,7 +1107,7 @@ export class RunnerGame {
       drawWinterObstacles(ctx, w, h, horizonY, vanishX, now, this.state.obstacles, proj, false);
 
       // 5. Santa riding a snowboard with a snow spray trail
-      withLean(() => drawSantaPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj));
+      drawHero(() => drawSantaPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj));
 
       // 6. Snow spray / confetti particles
       this.drawParticles(ctx, w, h, horizonY, vanishX);
@@ -1160,7 +1196,7 @@ export class RunnerGame {
           defeat.buried,
         );
       } else {
-        drawDedMorozPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj, defeatPosePx);
+        drawHero(() => drawDedMorozPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj));
       }
 
       // 7. Snow spray / confetti particles
@@ -1198,7 +1234,7 @@ export class RunnerGame {
       drawSnowmanObstacles(ctx, w, h, horizonY, vanishX, now, this.state.obstacles, proj);
 
       // 7. Snowman in a scarf, compact black Miami sunglasses and knitted SPORT hat
-      withLean(() => drawSnowmanPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj));
+      drawHero(() => drawSnowmanPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj));
 
       // 8. Snow spray / confetti particles
       this.drawParticles(ctx, w, h, horizonY, vanishX);
@@ -1222,7 +1258,7 @@ export class RunnerGame {
       this.drawObstacles(ctx, w, h, horizonY, vanishX, now);
 
       // 5. Retro Wood-Grain Longboard Surfer & Water Spray
-      withLean(() => this.drawPlayer(ctx, w, h, horizonY, vanishX, now));
+      drawHero(() => this.drawPlayer(ctx, w, h, horizonY, vanishX, now));
 
       // 6. Natural Ocean Spray Particles
       this.drawParticles(ctx, w, h, horizonY, vanishX);
@@ -1957,6 +1993,48 @@ export class RunnerGame {
       }
     }
     ctx.restore();
+  }
+
+  /** Dizzy stars orbiting the head after the hero lands on his back. */
+  private drawDizzyStars(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    elapsed: number,
+    amount: number,
+  ): void {
+    if (typeof ctx.translate !== 'function') return;
+    const stars = dizzyStars(elapsed);
+    const radius = Math.max(17, this.virtualHeight * 0.033);
+    const warm = this._skin === 'classic';
+    const fill = warm ? '#fde68a' : '#f8fafc';
+    const glow = warm ? 'rgba(251, 191, 36, 0.85)' : 'rgba(125, 211, 252, 0.9)';
+    const alpha = Math.min(1, amount);
+    for (const s of stars) {
+      const sx = x + s.x * radius;
+      const sy = y + s.y * radius;
+      const r = Math.max(3.4, radius * 0.3) * s.size;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(sx, sy);
+      ctx.rotate(s.angle * 1.5);
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rr = i % 2 === 0 ? r : r * 0.45;
+        const a = (i * Math.PI) / 5;
+        const px = Math.cos(a) * rr;
+        const py = Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = glow;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   private drawPlayer(
