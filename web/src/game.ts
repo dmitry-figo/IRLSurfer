@@ -308,7 +308,13 @@ export class GameState {
     if (this.combo >= 1) {
       const colors = fxPalette(this.skin).comboColors;
       const color = colors[(Math.max(1, this.combo) - 1) % colors.length];
-      this.spawnFloatingText(t('float.combo', { combo: this.combo }), 0, -80, color, 20);
+      this.spawnFloatingText(
+        t('float.combo', { prizes: COIN_TRAIL_SIZE, trails: this.combo }),
+        0,
+        -110,
+        color,
+        20,
+      );
     }
   }
 
@@ -438,6 +444,9 @@ export class GameState {
     // 10. Update Obstacles and check collisions
     let shieldAbsorbed = false;
     let collision = false;
+    let clearedBonus = 0;
+    let clearedMessageKey: string | null = null;
+    let clearedMessageColor = '#ffffff';
 
     for (let i = this.obstacles.length - 1; i >= 0; i--) {
       const obs = this.obstacles[i];
@@ -492,33 +501,51 @@ export class GameState {
       if (!obs.cleared && obs.z > 0.98) {
         obs.cleared = true;
         this.obstaclesCleared++;
-        // Action counters only reward obstacles actually cleared in the
-        // player's lane (not ones left behind in a neighbouring lane).
+        // Actions and bonuses only count obstacles the player actually dealt
+        // with: leaps/tucks in the player's lane, carve blocks dodged sideways.
         const inLane = Math.abs(this.currentLaneX - obs.lane) < 0.55;
-        if (!this.isGameOver && inLane) {
-          if (obs.type === ObstacleType.LOW_HURDLE) {
+        if (!this.isGameOver) {
+          const palette = fxPalette(this.skin);
+          const multiplier = Math.max(1, this.combo);
+          if (obs.type === ObstacleType.LOW_HURDLE && inLane) {
             this.jumpsPerformed++;
-          } else if (obs.type === ObstacleType.HIGH_BEAM) {
+            clearedBonus += 30 * multiplier;
+            if (clearedMessageKey === null) {
+              clearedMessageKey = 'float.cleanLeap';
+              clearedMessageColor = palette.cleanLeapLabel;
+            }
+          } else if (obs.type === ObstacleType.HIGH_BEAM && inLane) {
             this.ducksPerformed++;
+            clearedBonus += 30 * multiplier;
+            if (clearedMessageKey === null) {
+              clearedMessageKey = 'float.perfectTuck';
+              clearedMessageColor = palette.perfectTuckLabel;
+            }
+          } else if (obs.type === ObstacleType.TALL_BLOCK && !inLane) {
+            clearedBonus += 40 * multiplier;
+            if (clearedMessageKey === null) {
+              clearedMessageKey = 'float.sweetCarve';
+              clearedMessageColor = palette.sweetCarveLabel;
+            }
           }
-        }
-        // Series only tracks coin trails; obstacles award flat bonuses.
-        const multiplier = Math.max(1, this.combo);
-        if (obs.type === ObstacleType.LOW_HURDLE) {
-          this.score += 30 * multiplier;
-          this.spawnFloatingText(t('float.cleanLeap'), 0, -60, fxPalette(this.skin).cleanLeapLabel, 16);
-        } else if (obs.type === ObstacleType.HIGH_BEAM) {
-          this.score += 30 * multiplier;
-          this.spawnFloatingText(t('float.perfectTuck'), 0, -60, fxPalette(this.skin).perfectTuckLabel, 16);
-        } else if (obs.type === ObstacleType.TALL_BLOCK) {
-          this.score += 40 * multiplier;
-          this.spawnFloatingText(t('float.sweetCarve'), 0, -60, fxPalette(this.skin).sweetCarveLabel, 16);
         }
       }
 
       if (obs.z > 1.1) {
         this.obstacles.splice(i, 1);
       }
+    }
+
+    // One merged message per frame: honest total bonus, never a stack of popups.
+    if (clearedMessageKey !== null && clearedBonus > 0) {
+      this.score += clearedBonus;
+      this.spawnFloatingText(
+        t(clearedMessageKey, { bonus: clearedBonus }),
+        0,
+        -75,
+        clearedMessageColor,
+        16,
+      );
     }
 
     // 11. Update Coins (Golden Starfish)
@@ -2764,7 +2791,10 @@ export class RunnerGame {
     const levelText = t('hud.level', { level: levelForCoins(this.state.coins) });
     ctx.font = 'bold 12px "Outfit", "Plus Jakarta Sans", sans-serif';
     const levelTextW = ctx.measureText ? ctx.measureText(levelText).width : 40;
-    const comboText = this.state.combo >= 1 ? t('hud.combo', { combo: this.state.combo }) : '';
+    const comboText =
+      this.state.combo >= 1
+        ? t('hud.combo', { prizes: COIN_TRAIL_SIZE, trails: this.state.combo })
+        : '';
     const comboTextW = ctx.measureText ? ctx.measureText(comboText).width : 60;
     ctx.font = mainFont;
     const bestText = t('hud.best', { best: this.state.highScore });
