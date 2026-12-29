@@ -319,12 +319,31 @@ export function drawSkinMenuButton(
   ctx.restore();
 }
 
-/** Dropdown with one hat entry per skin, active skin highlighted. */
+/** Small padlock glyph drawn next to a locked (not bought / not gifted) skin. */
+function drawLockGlyph(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  ctx.save();
+  ctx.strokeStyle = '#fbbf24';
+  ctx.fillStyle = '#fbbf24';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(cx, cy - 3, 3.4, Math.PI, 0);
+  ctx.stroke();
+  roundRectPath(ctx, cx - 4.6, cy - 1.6, 9.2, 7.4, 1.8);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Dropdown with one hat entry per skin, active skin highlighted.
+ * Skins that are neither bought nor gifted are dimmed, marked with a padlock
+ * and cannot be selected (a click on them opens the shop instead).
+ */
 export function drawSkinMenu(
   ctx: CanvasRenderingContext2D,
   layout: SkinMenuLayout,
   active: Skin,
   open: boolean,
+  isOwned: (skin: Skin) => boolean = () => true,
 ): void {
   if (!open) return;
   ctx.save();
@@ -339,7 +358,8 @@ export function drawSkinMenu(
 
   for (const item of layout.items) {
     const r = item.rect;
-    const isActive = item.skin === active;
+    const owned = isOwned(item.skin);
+    const isActive = owned && item.skin === active;
     if (isActive) {
       roundRectPath(ctx, r.x, r.y, r.w, r.h, 8);
       ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
@@ -348,12 +368,18 @@ export function drawSkinMenu(
       ctx.lineWidth = 1.2;
       ctx.stroke();
     }
+    ctx.save();
+    if (!owned) ctx.globalAlpha = 0.42;
     drawHatIcon(ctx, item.skin, r.x + 21, r.y + r.h / 2 + 1, 22);
     ctx.font = 'bold 14px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = isActive ? '#e0f2fe' : '#cbd5e1';
     ctx.fillText(skinMenuHint(item.skin), r.x + 46, r.y + r.h / 2 + 1);
+    ctx.restore();
+    if (!owned) {
+      drawLockGlyph(ctx, r.x + r.w - 12, r.y + r.h / 2 + 1);
+    }
   }
 
   ctx.restore();

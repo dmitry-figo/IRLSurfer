@@ -21,6 +21,9 @@ import {
 import { Landmark } from './landmarks';
 import { getLang, toggleLang, t } from './i18n';
 import { applyTranslations } from './i18n-dom';
+import { createShopModal } from './shopModal';
+import { shopReturnPlan } from './shop';
+import type { Skin } from './skins';
 import {
   Stage,
   StageEvent,
@@ -338,6 +341,7 @@ const poseDebug =
   }
 
   function togglePause(): void {
+    clearShopResumeTimer();
     const nextPaused = !game.state.isPaused;
     game.state.isPaused = nextPaused;
     autoPausedForPose = false;
@@ -353,6 +357,75 @@ const poseDebug =
 
   btnPause.addEventListener('click', togglePause);
 
+  // ==========================================================================
+  // In-game shop «Игривый сёрфер»: entry from HUD hover or a locked skin, the
+  // run is paused while shopping. From HUD the run resumes on close; from the
+  // skin menu we go back to the skin menu, refreshed from storage.
+  // ==========================================================================
+  function pauseForShop(): void {
+    game.state.isPaused = true;
+    autoPausedForPose = false;
+    detector.pause();
+    updatePauseButton();
+  }
+
+  function resumeAfterShop(): void {
+    game.state.isPaused = false;
+    if (btnModeWebcam.classList.contains('active')) {
+      detector.resume();
+    }
+    updatePauseButton();
+  }
+
+  /** Pending delayed unpause after a purchase (2 s so the new skin is seen). */
+  let shopResumeTimer: number | null = null;
+  let purchasedSkin: Skin | null = null;
+
+  function clearShopResumeTimer(): void {
+    if (shopResumeTimer !== null) {
+      window.clearTimeout(shopResumeTimer);
+      shopResumeTimer = null;
+    }
+  }
+
+  const shopModal = createShopModal(document, {
+    onOpen: () => {
+      clearShopResumeTimer();
+      purchasedSkin = null;
+      pauseForShop();
+    },
+    onClose: (source) => {
+      const bought = purchasedSkin;
+      purchasedSkin = null;
+      const plan = shopReturnPlan(source, bought);
+      if (plan.reopenSkinMenu) {
+        // Back to the skin menu: it re-reads ownership from storage, so the
+        // freshly bought skin is already available for selection.
+        game.refreshShopState();
+        game.setSkinMenuOpen(true);
+      }
+      if (plan.applySkin) {
+        // A bought skin is applied right away on return from the shop.
+        game.refreshShopState();
+        game.setSkin(plan.applySkin);
+      }
+      if (plan.resume === 'now') {
+        resumeAfterShop();
+      } else if (plan.resume === 'delayed') {
+        clearShopResumeTimer();
+        shopResumeTimer = window.setTimeout(() => {
+          shopResumeTimer = null;
+          resumeAfterShop();
+        }, plan.resumeDelayMs);
+      }
+    },
+    onPurchase: (skin) => {
+      purchasedSkin = skin;
+      game.refreshShopState();
+    },
+  });
+  game.onOpenShop = (source) => shopModal.open(source);
+
   // Fix replay lane de-sync: reset detector lane state on game restart
   game.onRestart = () => {
     if (detector) {
@@ -362,6 +435,7 @@ const poseDebug =
   };
 
   btnRestart?.addEventListener('click', () => {
+    clearShopResumeTimer();
     game.restart();
     updatePauseButton();
   });
@@ -550,9 +624,14 @@ const poseDebug =
     ) {
       return;
     }
+    // The shop modal owns the keyboard: only Esc closes it.
+    if (shopModal.isOpen() && e.key !== 'Escape') {
+      return;
+    }
     if (e.key === 'p' || e.key === 'P') {
       togglePause();
     } else if (e.key === 'r' || e.key === 'R') {
+      clearShopResumeTimer();
       game.restart();
       updatePauseButton();
     } else if (e.key === 'm' || e.key === 'M') {
@@ -570,6 +649,10 @@ const poseDebug =
       e.preventDefault();
       toggleDrawer();
     } else if (e.key === 'Escape') {
+      if (shopModal.isOpen()) {
+        shopModal.close();
+        return;
+      }
       closeDrawer();
       // If fullscreen was activated via the CSS fallback (no Fullscreen API element),
       // Esc also exits the maximized mode. Native fullscreen is dismissed by the browser.
@@ -595,6 +678,7 @@ const poseDebug =
     updateFullscreenButton();
     updatePauseButton();
     updateMuteButton();
+    shopModal.render();
     lastBadgeKey = '';
     updateDistanceBadge();
   }

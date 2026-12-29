@@ -378,6 +378,29 @@
       </aside>
     </main>
 
+    <!-- In-game shop «Игривый сёрфер» backdrop & modal -->
+    <div id="shopBackdrop" class="shop-backdrop" aria-hidden="true"></div>
+    <section id="shopModal" class="shop-modal" role="dialog" aria-modal="true" aria-labelledby="shopTitle" aria-hidden="true">
+      <header class="shop-header">
+        <div class="shop-title-group">
+          <span class="shop-logo" aria-hidden="true">🛒</span>
+          <div>
+            <h2 id="shopTitle" class="shop-title" data-i18n="shop.title">Игривый сёрфер</h2>
+            <p class="shop-subtitle" data-i18n="shop.subtitle">Витрина скинов за серфкоины</p>
+          </div>
+        </div>
+        <div class="shop-wallet">
+          <span class="shop-wallet-label" data-i18n="shop.wallet">Кошелёк</span>
+          <span id="shopWalletValue" class="shop-wallet-value" aria-live="polite">★ 0 серфкоинов</span>
+        </div>
+        <button id="shopClose" class="shop-close" type="button" aria-label="Закрыть магазин" data-i18n-aria="shop.closeAria">✕</button>
+      </header>
+      <div id="shopCards" class="shop-cards"></div>
+      <footer class="shop-footer">
+        <button id="shopBack" class="shop-back-btn" type="button" data-i18n="shop.back">&lt;&lt;Вернуться к игре</button>
+      </footer>
+    </section>
+
     <!-- Slide-out Controls & Hotkeys Drawer Backdrop & Overlay -->
     <div id="drawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
     <aside id="controlsDrawer" class="controls-drawer" aria-label="Controls and Stance Guide" data-i18n-aria="drawer.aria" aria-hidden="true">

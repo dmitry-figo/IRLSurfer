@@ -54,6 +54,47 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
   'skin.newyear': { ru: 'Новый год', en: 'New Year' },
   'skin.winter': { ru: 'Зима', en: 'Winter' },
 
+  // --- In-game shop «Игривый сёрфер» -------------------------------------
+  'shop.title': { ru: 'Игривый сёрфер', en: 'Playful Surfer' },
+  'shop.subtitle': { ru: 'Витрина скинов за серфкоины', en: 'Skin showcase for surfcoins' },
+  'shop.wallet': { ru: 'Кошелёк', en: 'Wallet' },
+  'shop.walletValue': { ru: '★ {coins} серфкоинов', en: '★ {coins} surfcoins' },
+  'shop.open': { ru: '🛒 В магазин', en: '🛒 To shop' },
+  'shop.back': { ru: '<<Вернуться к игре', en: '<<Back to game' },
+  'shop.closeAria': { ru: 'Закрыть магазин', en: 'Close shop' },
+  'shop.price': { ru: 'Цена: {price} ★', en: 'Price: {price} ★' },
+  'shop.priceGift': { ru: 'Цена: 0 ★ (подарок)', en: 'Price: 0 ★ (gift)' },
+  'shop.status.unowned': { ru: 'Не куплен', en: 'Not bought' },
+  'shop.status.bought': { ru: 'Куплен', en: 'Bought' },
+  'shop.status.gifted': { ru: 'Подарен', en: 'Gifted' },
+  'shop.available': { ru: '✓ Доступен для выбора', en: '✓ Available to select' },
+  'shop.unavailable': { ru: '🔒 Недоступен для выбора', en: '🔒 Unavailable' },
+  'shop.acquired': { ru: 'Получен: {date}', en: 'Acquired: {date}' },
+  'shop.notAcquired': { ru: 'Ещё не приобретён', en: 'Not acquired yet' },
+  'shop.btnBuy': { ru: 'Купить', en: 'Buy' },
+  'shop.btnOwned': { ru: 'Куплено', en: 'Owned' },
+  'shop.btnInsufficient': { ru: 'Не хватает', en: 'Not enough' },
+  'shop.name.classic': { ru: 'Калифорнийский', en: 'Californian' },
+  'shop.name.winter': { ru: 'Зимний', en: 'Winter' },
+  'shop.name.christmas': { ru: 'Рождественский', en: 'Christmas' },
+  'shop.name.newyear': { ru: 'Новогодний', en: 'New Year' },
+  'shop.desc.classic': {
+    ru: 'Тот самый подарок с первой волны: кепка козырьком назад и вайб Венис-Бич.',
+    en: 'The original first-wave gift: backwards cap and pure Venice Beach vibes.',
+  },
+  'shop.desc.winter': {
+    ru: 'Снеговик в шапке SPORT: мороз злее - стиль крепче.',
+    en: 'Snowman in a SPORT beanie: the colder the frost, the stronger the style.',
+  },
+  'shop.desc.christmas': {
+    ru: 'Санта-шапка с помпоном: подарки под ёлкой, препятствия по расписанию.',
+    en: 'Santa hat with a pompom: gifts under the tree, obstacles on schedule.',
+  },
+  'shop.desc.newyear': {
+    ru: 'Боярская шапка Деда Мороза: оливье доеден, сани заправлены.',
+    en: 'Ded Moroz boyar hat: the salad is gone, the sleigh is fuelled.',
+  },
+
   // --- Command dock -------------------------------------------------------
   'dock.aria': { ru: 'Панель управления игрой', en: 'Game Command Dock' },
   'dock.actionsAria': { ru: 'Действия игры', en: 'Game Actions' },

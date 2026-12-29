@@ -26,6 +26,21 @@ import { drawSurferHead } from './surferLook';
 import { OBSTACLE_SIGN_KEYS, drawObstacleSign, type ObstacleSignKind } from './obstacleSigns';
 import { levelForCoins, planRowForCoins } from './difficulty';
 import {
+  ShopState,
+  ShopEntrySource,
+  isItemOwned,
+  loadShopState,
+  loadWallet,
+  saveWallet,
+} from './shop';
+import {
+  drawShopHoverButton,
+  hoverShopEntry,
+  SHOP_BTN_W,
+  shopButtonRect,
+} from './shopHud';
+import type { HudRect } from './hudLayout';
+import {
   SnowImpactSound,
   carveSoundForSkin,
   defeatSnowCrunchDue,
@@ -193,6 +208,13 @@ export class GameState {
 
   constructor() {
     this.loadHighScore();
+    // The surfcoin wallet lives in storage and survives restarts/reloads.
+    this.coins = loadWallet();
+  }
+
+  /** Re-reads the wallet balance from storage (shop purchase / external change). */
+  syncWallet(balance?: number): void {
+    this.coins = balance === undefined ? loadWallet() : Math.max(0, Math.floor(balance));
   }
 
   setSpeedMultiplier(multiplier: number): void {
@@ -228,7 +250,7 @@ export class GameState {
 
   restart(): void {
     this.score = 0;
-    this.coins = 0;
+    this.coins = loadWallet();
     this.speed = 0.55;
     this.isGameOver = false;
     this.isPaused = false;
@@ -577,6 +599,8 @@ export class GameState {
           coin.collected = true;
           coinCollected = true;
           this.coins += 1;
+          // A collected surfcoin goes straight into the persistent wallet.
+          saveWallet(this.coins);
           const trailKey = coin.trailId ?? coin.id;
           const st = this._coinTrailState(coin);
           st.collected += 1;
@@ -1051,6 +1075,13 @@ export class RunnerGame {
   private _skinMenuOpen: boolean = false;
   /** Pointer position in virtual-canvas coordinates (null until the mouse moves). */
   private _hudPointer: { x: number; y: number } | null = null;
+  /** Cached shop ownership (re-read from storage on every purchase / open). */
+  private _shopState: ShopState = loadShopState();
+  /** Last drawn «В магазин» hover button rect under the coins indicator. */
+  private _hudShopRect: HudRect | null = null;
+
+  /** Called when the player enters the shop from the HUD or the skin menu. */
+  onOpenShop?: (source: ShopEntrySource) => void;
 
   speedMultiplier: number = 1.0;
 
@@ -1063,12 +1094,30 @@ export class RunnerGame {
     return this._skinMenuOpen;
   }
 
+  setSkinMenuOpen(open: boolean): void {
+    this._skinMenuOpen = open;
+    if (this._animationFrameId !== null) this.render();
+  }
+
+  /** Reloads shop ownership/wallet from storage and syncs the HUD wallet. */
+  refreshShopState(): void {
+    this._shopState = loadShopState();
+    this.state.syncWallet(this._shopState.wallet);
+    if (this._animationFrameId !== null) this.render();
+  }
+
+  isSkinOwned(skin: Skin): boolean {
+    return isItemOwned(this._shopState, skin);
+  }
+
   /**
    * Switch the visual skin live and persist the choice. Skin management lives
    * entirely in the game: the gesture/message controller knows nothing of it.
+   * Only skins that are bought or gifted may be selected.
    */
   setSkin(skin: Skin): void {
     if (!isSkin(skin)) return;
+    if (!this.isSkinOwned(skin)) return;
     saveSkin(skin);
     this.state.skin = skin;
     if (this._skin === skin) return;
@@ -1126,8 +1175,13 @@ export class RunnerGame {
     }
     this.ctx = context;
     this.state = new GameState();
-    // Restore the persisted skin: the game owns the whole skin lifecycle.
-    this._skin = loadSkin();
+    // Restore the persisted shop state and skin: the game owns the whole
+    // skin lifecycle, and an unowned skin is never selectable.
+    this._shopState = loadShopState();
+    this.state.syncWallet(this._shopState.wallet);
+    const savedSkin = loadSkin();
+    this._skin = isItemOwned(this._shopState, savedSkin) ? savedSkin : 'classic';
+    if (this._skin !== savedSkin) saveSkin(this._skin);
     this.state.skin = this._skin;
     this.sounds = new SoundEffects();
     if (options?.soundEnabled !== undefined) {
@@ -1237,11 +1291,28 @@ export class RunnerGame {
         }
         if (hit?.kind === 'item') {
           this._skinMenuOpen = false;
-          this.setSkin(hit.skin);
+          if (this.isSkinOwned(hit.skin)) {
+            this.setSkin(hit.skin);
+          } else {
+            // Locked skin: a click opens the shop instead of selecting it.
+            this.onOpenShop?.('skinMenu');
+          }
           return;
         }
         if (this._skinMenuOpen) {
           this._skinMenuOpen = false;
+          return;
+        }
+        // Hover-revealed «В магазин» button under the coins indicator.
+        const shopRect = this._hudShopRect;
+        if (
+          shopRect &&
+          point.x >= shopRect.x &&
+          point.x <= shopRect.x + shopRect.w &&
+          point.y >= shopRect.y &&
+          point.y <= shopRect.y + shopRect.h
+        ) {
+          this.onOpenShop?.('hud');
           return;
         }
       }
@@ -1597,16 +1668,24 @@ export class RunnerGame {
       this.drawFloatingTexts(ctx, w, h, horizonY, vanishX);
     }
 
-    // 8. Frosted Sea-Glass Glassmorphic Scoreboard HUD
-    this.drawHUD(ctx, w);
-
-    // 9. Sunset Run Summary Overlay (shown only after the defeat pause)
+    // 8. Sunset Run Summary Overlay (shown only after the defeat pause).
+    // Drawn before the HUD so the final report never dims the scoreboard.
     if (this.state.isGameOver && showsScorePanel(this.state.defeatElapsed)) {
       this.drawGameOver(ctx, w, h);
     }
 
+    // 9. Frosted Sea-Glass Glassmorphic Scoreboard HUD (always bright, even
+    // while the final report is on screen)
+    this.drawHUD(ctx, w);
+
     // 10. Skin dropdown (always on top of the scene and the summary overlay)
-    drawSkinMenu(ctx, skinMenuLayout(), this._skin, this._skinMenuOpen);
+    drawSkinMenu(
+      ctx,
+      skinMenuLayout(),
+      this._skin,
+      this._skinMenuOpen,
+      (skin) => this.isSkinOwned(skin),
+    );
 
     ctx.restore();
   }
@@ -3009,10 +3088,26 @@ export class RunnerGame {
       cruiseTextW: speedReserveW,
     });
 
-    // Collectible surfcoins (placed past score)
+    // Collectible surfcoins / wallet (placed past score)
     const starfishX = layout.starfishX;
     ctx.fillStyle = '#fbbf24';
     ctx.fillText(starfishText, starfishX, hudY + 31);
+
+    // Hovering the «Монеты» indicator reveals the «В магазин» button.
+    this._hudShopRect = shopButtonRect(layout, hudY, SHOP_BTN_W);
+    if (
+      this._hudPointer !== null &&
+      hoverShopEntry(
+        layout,
+        hudY,
+        starfishWidth,
+        SHOP_BTN_W,
+        this._hudPointer.x,
+        this._hudPointer.y,
+      )
+    ) {
+      drawShopHoverButton(ctx, this._hudShopRect);
+    }
 
     // Difficulty level pill (level is set by the earned surfcoins)
     const levelW = layout.levelW;
