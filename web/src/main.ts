@@ -751,9 +751,11 @@ const poseDebug =
         switch (ev) {
           case GestureEvent.LANE_LEFT:
             game.state.moveLeft();
+            game.playCarveSound();
             break;
           case GestureEvent.LANE_RIGHT:
             game.state.moveRight();
+            game.playCarveSound();
             break;
           case GestureEvent.JUMP:
             game.state.jump();

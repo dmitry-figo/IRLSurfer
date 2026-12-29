@@ -25,6 +25,13 @@ import { fxPalette } from './skinFx';
 import { drawSurferHead } from './surferLook';
 import { OBSTACLE_SIGN_KEYS, drawObstacleSign, type ObstacleSignKind } from './obstacleSigns';
 import { levelForCoins, planRowForCoins } from './difficulty';
+import {
+  SnowImpactSound,
+  carveSoundForSkin,
+  defeatSnowCrunchDue,
+  reindeerKickDue,
+  snowImpactSound,
+} from './snowAudio';
 import { layoutHud } from './hudLayout';
 import {
   DefeatAnimation,
@@ -694,9 +701,16 @@ export class GameState {
 /**
  * Web Audio Synthesized Sound Effects (Gentle, Mellow Beach Chimes & Ocean Waves)
  */
+const SNOW_IMPACT_URLS: Record<SnowImpactSound, string> = {
+  short: new URL('../sounds/sfxmint-snow-impact-06.mp3', import.meta.url).href,
+  long: new URL('../sounds/sfxmint-snow-impact-01.mp3', import.meta.url).href,
+};
+
 export class SoundEffects {
   private ctx: AudioContext | null = null;
   enabled: boolean = true;
+  private _sampleCache = new Map<string, AudioBuffer>();
+  private _sampleLoading = new Map<string, Promise<AudioBuffer | null>>();
 
   get isMuted(): boolean {
     return !this.enabled;
@@ -713,6 +727,71 @@ export class SoundEffects {
 
   resume(): void {
     this.initCtx();
+    this.preloadSample(SNOW_IMPACT_URLS.short);
+    this.preloadSample(SNOW_IMPACT_URLS.long);
+  }
+
+  /** Fetch and decode an audio sample once; safe to call repeatedly. */
+  preloadSample(url: string): void {
+    if (this._sampleCache.has(url) || this._sampleLoading.has(url)) return;
+    try {
+      this.initCtx();
+      if (!this.ctx) return;
+      const ctx = this.ctx;
+      const promise = (async (): Promise<AudioBuffer | null> => {
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const data = await res.arrayBuffer();
+        return ctx.decodeAudioData(data);
+      })().catch(() => {
+        this._sampleLoading.delete(url);
+        return null;
+      });
+      this._sampleLoading.set(url, promise);
+      void promise.then((buffer) => {
+        if (buffer) this._sampleCache.set(url, buffer);
+      });
+    } catch {
+      // Suppress audio error
+    }
+  }
+
+  private startSample(buffer: AudioBuffer, volume: number): void {
+    if (!this.ctx) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+    src.connect(gain);
+    gain.connect(this.ctx.destination);
+    src.start();
+  }
+
+  private playSample(url: string, volume: number): void {
+    if (!this.enabled) return;
+    try {
+      this.initCtx();
+      if (!this.ctx) return;
+      const cached = this._sampleCache.get(url);
+      if (cached) {
+        this.startSample(cached, volume);
+        return;
+      }
+      this.preloadSample(url);
+      const pending = this._sampleLoading.get(url);
+      if (pending) {
+        void pending.then((loaded) => {
+          if (loaded && this.enabled && this.ctx) this.startSample(loaded, volume);
+        });
+      }
+    } catch {
+      // Suppress audio error
+    }
+  }
+
+  /** Snow impact sample: short hit or long head-first fall. */
+  playSnowImpact(kind: SnowImpactSound): void {
+    this.playSample(SNOW_IMPACT_URLS[kind], 0.85);
   }
 
   initCtx(): void {
@@ -802,6 +881,67 @@ export class SoundEffects {
 
       osc.start(now);
       osc.stop(now + 0.18);
+    } catch {
+      // Suppress audio error
+    }
+  }
+
+  /** White-noise burst with a moving filter — base texture for snow sounds. */
+  private playNoiseBurst(
+    duration: number,
+    filterType: BiquadFilterType,
+    freqStart: number,
+    freqEnd: number,
+    peakGain: number,
+    q: number = 1,
+  ): void {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const sampleRate = ctx.sampleRate || 44100;
+    const length = Math.max(1, Math.floor(sampleRate * duration));
+    const buffer = ctx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(freqStart, now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+    filter.Q.setValueAtTime(q, now);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(peakGain, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + duration);
+  }
+
+  /** Crisp squeaky snow under the board when carving in winter skins. */
+  playSnowCarve(): void {
+    if (!this.enabled) return;
+    try {
+      this.initCtx();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      this.playNoiseBurst(0.15, 'bandpass', 1100, 2600, 0.09, 6);
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1450, now);
+      osc.frequency.exponentialRampToValueAtTime(2100, now + 0.07);
+      osc.frequency.exponentialRampToValueAtTime(1250, now + 0.14);
+      gain.gain.setValueAtTime(0.03, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
     } catch {
       // Suppress audio error
     }
@@ -964,6 +1104,15 @@ export class RunnerGame {
     this.state.restart();
   }
 
+  /** Carving sound: squeaky snow on winter skins, breeze whoosh on classic. */
+  playCarveSound(): void {
+    if (carveSoundForSkin(this._skin) === 'snow') {
+      this.sounds.playSnowCarve();
+    } else {
+      this.sounds.playWhoosh();
+    }
+  }
+
   private _animationFrameId: number | null = null;
   private _lastTimestamp: number = 0;
   private _trackOffset: number = 0;
@@ -1028,12 +1177,12 @@ export class RunnerGame {
         case 'ArrowLeft':
         case 'KeyA':
           this.state.moveLeft();
-          this.sounds.playWhoosh();
+          this.playCarveSound();
           break;
         case 'ArrowRight':
         case 'KeyD':
           this.state.moveRight();
-          this.sounds.playWhoosh();
+          this.playCarveSound();
           break;
         case 'ArrowUp':
         case 'KeyW':
@@ -1121,6 +1270,7 @@ export class RunnerGame {
     const dt = Math.max(0.0, Math.min(rawDt, 0.1));
     this._lastTimestamp = now;
 
+    const prevDefeatElapsed = this.state.defeatElapsed;
     const outcome = this.state.update(dt);
     if (outcome.coinCollected) {
       this.sounds.playCoin(this.state.combo);
@@ -1133,6 +1283,25 @@ export class RunnerGame {
       if (this.state.isNewHighScore) {
         this.state.createConfetti();
       }
+    }
+    if (
+      this.state.isGameOver &&
+      defeatSnowCrunchDue(
+        this._skin,
+        this.state.defeatKind,
+        prevDefeatElapsed,
+        this.state.defeatElapsed,
+      )
+    ) {
+      const impact = snowImpactSound(this._skin, this.state.defeatKind);
+      if (impact) this.sounds.playSnowImpact(impact);
+    }
+    if (
+      this.state.isGameOver &&
+      reindeerKickDue(this.state.defeatKind, prevDefeatElapsed, this.state.defeatElapsed)
+    ) {
+      // Short hoof strike: the reindeer's hind leg kicks the hero mid-flight.
+      this.sounds.playSnowImpact('short');
     }
 
     if (
