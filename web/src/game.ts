@@ -24,7 +24,7 @@ import {
 import { fxPalette } from './skinFx';
 import { drawSurferHead } from './surferLook';
 import { OBSTACLE_SIGN_KEYS, drawObstacleSign, type ObstacleSignKind } from './obstacleSigns';
-import { planObstacleRow } from './spawnPlan';
+import { planRowForCoins } from './difficulty';
 import {
   DefeatAnimation,
   defeatAnimationFor,
@@ -543,9 +543,9 @@ export class GameState {
   }
 
   spawnWave(): void {
-    // The row grows with score (1 → 2 → 3 lanes) and never carries more than
-    // two dodge blocks, so a fully blocked row always keeps a jump/duck lane.
-    for (const planned of planObstacleRow(this.score)) {
+    // Difficulty is set by earned surfcoins (1 prize = 1 surfcoin): each level
+    // defines its row shape, obstacles land on distinct random lanes.
+    for (const planned of planRowForCoins(this.coins)) {
       this.obstacles.push({
         id: this._nextEntityId++,
         lane: planned.lane as Lane,
