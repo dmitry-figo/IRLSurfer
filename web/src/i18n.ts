@@ -95,6 +95,13 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
     en: 'Ded Moroz boyar hat: the salad is gone, the sleigh is fuelled.',
   },
 
+  // --- Level-up congratulation insert -------------------------------------
+  'levelUp.title': { ru: 'НОВЫЙ УРОВЕНЬ {level}!', en: 'NEW LEVEL {level}!' },
+  'levelUp.subtitle': {
+    ru: 'Фейерверк в твою честь — так держать, сёрфер!',
+    en: 'Fireworks in your honour — keep riding, surfer!',
+  },
+
   // --- Command dock -------------------------------------------------------
   'dock.aria': { ru: 'Панель управления игрой', en: 'Game Command Dock' },
   'dock.actionsAria': { ru: 'Действия игры', en: 'Game Actions' },

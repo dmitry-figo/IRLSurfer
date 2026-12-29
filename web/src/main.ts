@@ -341,6 +341,8 @@ const poseDebug =
   }
 
   function togglePause(): void {
+    // The level-up insert owns the pause for its few seconds.
+    if (game.isCelebrating) return;
     clearShopResumeTimer();
     const nextPaused = !game.state.isPaused;
     game.state.isPaused = nextPaused;
@@ -425,6 +427,27 @@ const poseDebug =
     },
   });
   game.onOpenShop = (source) => shopModal.open(source);
+
+  // Level-up congratulation insert: the game pauses itself for a few seconds
+  // (fanfare, fireworks, applause, whistle) and then auto-resumes.
+  game.onLevelUp = () => {
+    clearShopResumeTimer();
+    autoPausedForPose = false;
+    detector.pause();
+    updatePauseButton();
+  };
+  game.onCelebrationEnd = () => {
+    if (shopModal.isOpen()) {
+      // The shop keeps the run paused until the player returns.
+      game.state.isPaused = true;
+      updatePauseButton();
+      return;
+    }
+    if (btnModeWebcam.classList.contains('active')) {
+      detector.resume();
+    }
+    updatePauseButton();
+  };
 
   // Fix replay lane de-sync: reset detector lane state on game restart
   game.onRestart = () => {

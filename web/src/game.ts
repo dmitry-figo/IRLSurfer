@@ -141,6 +141,9 @@ export interface GameOptions {
   soundEnabled?: boolean;
 }
 
+/** Duration (seconds) of the level-up congratulation insert (pause + fanfare). */
+export const LEVEL_UP_CELEBRATION_SEC = 4.0;
+
 export class GameState {
   score: number = 0;
   highScore: number = 0;
@@ -150,6 +153,13 @@ export class GameState {
   isGameOver: boolean = false;
   isPaused: boolean = false;
   isNewHighScore: boolean = false;
+
+  // Level-up congratulation insert: pauses the run for a few seconds with a
+  // victorious melody, fireworks, applause and an approving whistle, then the
+  // run continues automatically.
+  level: number = 1;
+  celebrationLevel: number = 0;
+  celebrationRemaining: number = 0;
 
   // Player state
   targetLane: Lane = 0;
@@ -210,11 +220,13 @@ export class GameState {
     this.loadHighScore();
     // The surfcoin wallet lives in storage and survives restarts/reloads.
     this.coins = loadWallet();
+    this.level = levelForCoins(this.coins);
   }
 
   /** Re-reads the wallet balance from storage (shop purchase / external change). */
   syncWallet(balance?: number): void {
     this.coins = balance === undefined ? loadWallet() : Math.max(0, Math.floor(balance));
+    this.level = levelForCoins(this.coins);
   }
 
   setSpeedMultiplier(multiplier: number): void {
@@ -251,6 +263,9 @@ export class GameState {
   restart(): void {
     this.score = 0;
     this.coins = loadWallet();
+    this.level = levelForCoins(this.coins);
+    this.celebrationLevel = 0;
+    this.celebrationRemaining = 0;
     this.speed = 0.55;
     this.isGameOver = false;
     this.isPaused = false;
@@ -372,6 +387,8 @@ export class GameState {
     collision: boolean;
     shieldAbsorbed: boolean;
     coinCollected: boolean;
+    levelUp: number;
+    celebrationEnded: boolean;
   } {
     const clampedDt = Math.max(0.0, Math.min(dt, 0.1));
 
@@ -396,6 +413,33 @@ export class GameState {
       }
     }
 
+    // Congratulation insert: the scene stays frozen while fireworks, fanfare,
+    // applause and the whistle play; afterwards the run continues by itself.
+    if (this.celebrationRemaining > 0) {
+      this.celebrationRemaining = Math.max(0, this.celebrationRemaining - clampedDt);
+      if (this.celebrationRemaining <= 0) {
+        this.celebrationRemaining = 0;
+        this.celebrationLevel = 0;
+        this.isPaused = false;
+        this.screenShake = 0;
+        return {
+          collision: false,
+          shieldAbsorbed: false,
+          coinCollected: false,
+          levelUp: 0,
+          celebrationEnded: true,
+        };
+      }
+      this.screenShake = 0;
+      return {
+        collision: false,
+        shieldAbsorbed: false,
+        coinCollected: false,
+        levelUp: 0,
+        celebrationEnded: false,
+      };
+    }
+
     if (this.isGameOver || this.isPaused) {
       if (this.isGameOver) {
         const prevElapsed = this.defeatElapsed;
@@ -411,7 +455,13 @@ export class GameState {
         }
       }
       this.screenShake = 0;
-      return { collision: false, shieldAbsorbed: false, coinCollected: false };
+      return {
+        collision: false,
+        shieldAbsorbed: false,
+        coinCollected: false,
+        levelUp: 0,
+        celebrationEnded: false,
+      };
     }
 
     // Increase score with time: the cruise speed multiplier is not applied to
@@ -579,6 +629,7 @@ export class GameState {
 
     // 11. Update Coins (Golden Starfish)
     let coinCollected = false;
+    let levelUp = 0;
     for (let i = this.coinsList.length - 1; i >= 0; i--) {
       const coin = this.coinsList[i];
       coin.z += clampedDt * (0.45 + this.speed * 0.4) * this.speedMultiplier;
@@ -601,6 +652,16 @@ export class GameState {
           this.coins += 1;
           // A collected surfcoin goes straight into the persistent wallet.
           saveWallet(this.coins);
+          // Crossing a difficulty threshold triggers the congratulation insert:
+          // pause the run, play the fanfare/fireworks, then auto-resume.
+          const newLevel = levelForCoins(this.coins);
+          if (newLevel > this.level && !this.isGameOver) {
+            this.level = newLevel;
+            this.celebrationLevel = newLevel;
+            this.celebrationRemaining = LEVEL_UP_CELEBRATION_SEC;
+            this.isPaused = true;
+            levelUp = newLevel;
+          }
           const trailKey = coin.trailId ?? coin.id;
           const st = this._coinTrailState(coin);
           st.collected += 1;
@@ -621,7 +682,7 @@ export class GameState {
       }
     }
 
-    return { collision, shieldAbsorbed, coinCollected };
+    return { collision, shieldAbsorbed, coinCollected, levelUp, celebrationEnded: false };
   }
 
   private _coinTrailState(coin: Coin): { total: number; collected: number } {
@@ -735,6 +796,7 @@ export class SoundEffects {
   enabled: boolean = true;
   private _sampleCache = new Map<string, AudioBuffer>();
   private _sampleLoading = new Map<string, Promise<AudioBuffer | null>>();
+  private _noiseBuffer: AudioBuffer | null = null;
 
   get isMuted(): boolean {
     return !this.enabled;
@@ -1057,6 +1119,172 @@ export class SoundEffects {
       // Suppress audio error
     }
   }
+
+  /** Simple synthesized tone with a soft attack and exponential decay. */
+  private playTone(
+    ctx: AudioContext,
+    type: OscillatorType,
+    freq: number,
+    start: number,
+    duration: number,
+    volume: number,
+  ): void {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(volume, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + duration + 0.02);
+  }
+
+  /** Shared white-noise buffer for claps, pops and applause. */
+  private noiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (!this._noiseBuffer) {
+      const len = Math.max(1, Math.floor(ctx.sampleRate * 1.2));
+      const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      this._noiseBuffer = buffer;
+    }
+    return this._noiseBuffer;
+  }
+
+  /** Band-passed noise burst: firework crackle or a single clap. */
+  private playFilteredNoise(
+    ctx: AudioContext,
+    start: number,
+    duration: number,
+    volume: number,
+    freq: number,
+    q: number,
+  ): void {
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(freq, start);
+    filter.Q.setValueAtTime(q, start);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(volume, start + Math.min(0.02, duration * 0.3));
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(start);
+    src.stop(start + duration + 0.02);
+  }
+
+  /** Firework burst: low boom + bright crackle + sparkle cascade. */
+  private playFireworkPop(ctx: AudioContext, start: number, index: number): void {
+    this.playFilteredNoise(ctx, start, 0.2, 0.22, 280 + index * 70, 0.7);
+    this.playFilteredNoise(ctx, start + 0.02, 0.3, 0.13, 4200, 0.9);
+    for (let i = 0; i < 5; i++) {
+      this.playFilteredNoise(
+        ctx,
+        start + 0.09 + i * 0.06,
+        0.035,
+        0.07,
+        5200 + Math.random() * 2200,
+        1.5,
+      );
+    }
+  }
+
+  /** Stormy applause: dense stream of clap bursts swelling and fading. */
+  playApplause(ctx: AudioContext, start: number): void {
+    const claps = 52;
+    const span = 2.8;
+    for (let i = 0; i < claps; i++) {
+      const offset = Math.random() * span;
+      const t = start + offset;
+      const swell = Math.sin((Math.PI * offset) / span);
+      const volume = (0.05 + 0.12 * swell) * (0.65 + Math.random() * 0.35);
+      this.playFilteredNoise(
+        ctx,
+        t,
+        0.045 + Math.random() * 0.05,
+        volume,
+        1500 + Math.random() * 2400,
+        1.2,
+      );
+    }
+  }
+
+  /** Approving whistle: quick rising glide with vibrato, then a playful dip. */
+  playWhistle(ctx: AudioContext, start: number): void {
+    const whistle = (
+      t: number,
+      f0: number,
+      f1: number,
+      duration: number,
+      volume: number,
+    ): void => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.frequency.setValueAtTime(28, t);
+      lfoGain.gain.setValueAtTime(35, t);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f0, t);
+      osc.frequency.exponentialRampToValueAtTime(f1, t + duration * 0.85);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(volume, t + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + duration + 0.02);
+      lfo.start(t);
+      lfo.stop(t + duration + 0.02);
+    };
+    whistle(start, 1250, 2350, 0.42, 0.14);
+    whistle(start + 0.48, 2100, 1450, 0.34, 0.1);
+  }
+
+  /** Level-up insert: victorious fanfare, fireworks, stormy applause, whistle. */
+  playLevelUpCelebration(): void {
+    if (!this.enabled) return;
+    try {
+      this.initCtx();
+      if (!this.ctx) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+
+      // Victorious melody: bright rising C-major fanfare + held chord.
+      const melody = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+      melody.forEach((freq, i) => {
+        const t = now + i * 0.13;
+        this.playTone(ctx, 'triangle', freq, t, 0.36, 0.2);
+        this.playTone(ctx, 'sine', freq * 2, t, 0.26, 0.06);
+      });
+      [1046.5, 1318.5, 1567.98].forEach((freq) => {
+        this.playTone(ctx, 'triangle', freq, now + 0.68, 1.15, 0.13);
+      });
+      this.playTone(ctx, 'sine', 261.63, now + 0.68, 1.15, 0.12);
+
+      // Fireworks bursting across the insert.
+      for (let i = 0; i < 5; i++) {
+        this.playFireworkPop(ctx, now + 0.2 + i * 0.42, i);
+      }
+
+      // Stormy applause swelling under the fanfare.
+      this.playApplause(ctx, now + 0.55);
+
+      // Approving whistle at the peak of the applause.
+      this.playWhistle(ctx, now + 1.25);
+    } catch {
+      // Suppress audio error
+    }
+  }
 }
 
 /**
@@ -1082,6 +1310,10 @@ export class RunnerGame {
 
   /** Called when the player enters the shop from the HUD or the skin menu. */
   onOpenShop?: (source: ShopEntrySource) => void;
+  /** Called when a new difficulty level starts its congratulation insert. */
+  onLevelUp?: (level: number) => void;
+  /** Called when the level-up insert is over and the run auto-resumes. */
+  onCelebrationEnd?: () => void;
 
   speedMultiplier: number = 1.0;
 
@@ -1092,6 +1324,11 @@ export class RunnerGame {
   /** True while the skin dropdown under the scoreboard is open. */
   get skinMenuOpen(): boolean {
     return this._skinMenuOpen;
+  }
+
+  /** True while the level-up congratulation insert is on screen. */
+  get isCelebrating(): boolean {
+    return this.state.celebrationRemaining > 0;
   }
 
   setSkinMenuOpen(open: boolean): void {
@@ -1348,6 +1585,13 @@ export class RunnerGame {
     }
     if (outcome.shieldAbsorbed) {
       this.sounds.playShieldAbsorb();
+    }
+    if (outcome.levelUp > 0) {
+      this.sounds.playLevelUpCelebration();
+      this.onLevelUp?.(outcome.levelUp);
+    }
+    if (outcome.celebrationEnded) {
+      this.onCelebrationEnd?.();
     }
     if (outcome.collision) {
       this.sounds.playGameOver();
@@ -1678,6 +1922,11 @@ export class RunnerGame {
     // while the final report is on screen)
     this.drawHUD(ctx, w);
 
+    // 9.5 Level-up congratulation insert (fireworks + banner over the paused scene)
+    if (this.state.celebrationRemaining > 0) {
+      this.drawLevelUpCelebration(ctx, w, h);
+    }
+
     // 10. Skin dropdown (always on top of the scene and the summary overlay)
     drawSkinMenu(
       ctx,
@@ -1687,6 +1936,103 @@ export class RunnerGame {
       (skin) => this.isSkinOwned(skin),
     );
 
+    ctx.restore();
+  }
+
+  /** Level-up insert overlay: fireworks bursts + congratulation banner. */
+  private drawLevelUpCelebration(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+    const remaining = this.state.celebrationRemaining;
+    if (remaining <= 0) return;
+    const elapsed = LEVEL_UP_CELEBRATION_SEC - remaining;
+    const fadeOut = Math.min(1, remaining / 0.45);
+    const colors = ['#fbbf24', '#f472b6', '#38bdf8', '#a3e635', '#fb923c', '#c084fc'];
+    const bursts = [
+      { x: 0.16, y: 0.3, start: 0.05, scale: 0.95 },
+      { x: 0.84, y: 0.26, start: 0.35, scale: 1.05 },
+      { x: 0.3, y: 0.62, start: 0.7, scale: 0.85 },
+      { x: 0.7, y: 0.58, start: 1.0, scale: 0.9 },
+      { x: 0.5, y: 0.16, start: 1.35, scale: 1.1 },
+      { x: 0.12, y: 0.78, start: 1.7, scale: 0.75 },
+      { x: 0.88, y: 0.76, start: 2.0, scale: 0.8 },
+    ];
+
+    ctx.save();
+    bursts.forEach((burst, index) => {
+      const age = elapsed - burst.start;
+      if (age <= 0 || age >= 1.25) return;
+      const progress = age / 1.25;
+      const radius = (18 + progress * 96) * burst.scale;
+      const alpha = (1 - progress) * (1 - progress) * fadeOut;
+      const color = colors[index % colors.length];
+      const bx = w * burst.x;
+      const by = h * burst.y;
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 16; i++) {
+        const angle = (Math.PI * 2 * i) / 16 + index * 0.4;
+        const inner = radius * 0.35;
+        const outer = radius * (0.88 + ((i * 7 + index) % 3) * 0.06);
+        ctx.beginPath();
+        ctx.moveTo(bx + Math.cos(angle) * inner, by + Math.sin(angle) * inner);
+        ctx.lineTo(bx + Math.cos(angle) * outer, by + Math.sin(angle) * outer);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#fff7d6';
+      ctx.beginPath();
+      ctx.arc(bx, by, Math.max(1.5, radius * 0.12 * (1 - progress)), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = color;
+      for (let i = 0; i < 12; i++) {
+        const angle = (Math.PI * 2 * i) / 12 + index * 0.7;
+        const dist = radius * (1.02 + 0.08 * ((i % 3) - 1));
+        ctx.beginPath();
+        ctx.arc(
+          bx + Math.cos(angle) * dist,
+          by + Math.sin(angle) * dist,
+          2.4 * (1 - progress) + 0.6,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+      }
+    });
+    ctx.globalAlpha = 1;
+
+    // Congratulation banner popping in at the centre of the screen.
+    const popIn = Math.min(1, elapsed / 0.28);
+    const scale = 0.72 + 0.28 * (1 - Math.pow(1 - popIn, 3));
+    ctx.globalAlpha = Math.min(1, popIn) * fadeOut;
+    ctx.save();
+    ctx.translate(w * 0.5, h * 0.42);
+    ctx.scale(scale, scale);
+    const bw = Math.min(520, w * 0.78);
+    const bh = 128;
+    const grad = ctx.createLinearGradient(0, -bh / 2, 0, bh / 2);
+    grad.addColorStop(0, 'rgba(255, 246, 214, 0.96)');
+    grad.addColorStop(1, 'rgba(255, 214, 112, 0.96)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 24);
+    } else {
+      ctx.rect(-bw / 2, -bh / 2, bw, bh);
+    }
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#7c2d12';
+    ctx.font = 'bold 36px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.fillText(t('levelUp.title', { level: this.state.celebrationLevel }), 0, -18);
+    ctx.fillStyle = '#9a3412';
+    ctx.font = '600 20px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.fillText(t('levelUp.subtitle'), 0, 28);
+    ctx.restore();
     ctx.restore();
   }
 
