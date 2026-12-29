@@ -81,6 +81,10 @@ export interface Coin {
   lane: Lane;
   z: number;
   collected: boolean;
+  /** Coin trail (set of coins) this coin belongs to. */
+  trailId?: number;
+  /** How many coins make up the full set (defaults to 1 for a lone coin). */
+  trailSize?: number;
 }
 
 export interface Particle {
@@ -138,10 +142,9 @@ export class GameState {
   isHoverboardActive: boolean = false;
   hoverboardRemainingSec: number = 0;
 
-  // Dynamic Combo System & Juice Stats
-  combo: number = 1;
-  comboTimer: number = 0;
-  maxCombo: number = 1;
+  // Dynamic Series System (combo = consecutive fully collected coin trails)
+  combo: number = 0;
+  maxCombo: number = 0;
   jumpsPerformed: number = 0;
   ducksPerformed: number = 0;
   obstaclesCleared: number = 0;
@@ -166,6 +169,7 @@ export class GameState {
   private _nextEntityId = 1;
   private _spawnTimer = 0;
   private _coinTrailSpawned = false;
+  private _coinTrails = new Map<number, { total: number; collected: number }>();
 
   // Constants
   readonly JUMP_INITIAL_VELOCITY = 2.4;
@@ -230,15 +234,15 @@ export class GameState {
     this.duckTimer = 0;
     this.isHoverboardActive = false;
     this.hoverboardRemainingSec = 0;
-    this.combo = 1;
-    this.comboTimer = 0;
-    this.maxCombo = 1;
+    this.combo = 0;
+    this.maxCombo = 0;
     this.jumpsPerformed = 0;
     this.ducksPerformed = 0;
     this.obstaclesCleared = 0;
     this.screenShake = 0;
     this.obstacles = [];
     this.coinsList = [];
+    this._coinTrails.clear();
     this.particles = [];
     this.floatingTexts = [];
     this._spawnTimer = 0;
@@ -272,7 +276,6 @@ export class GameState {
       this.isDucking = false;
       this.duckTimer = 0;
       this.jumpVelocity = this.JUMP_INITIAL_VELOCITY;
-      this.jumpsPerformed++;
     }
   }
 
@@ -284,7 +287,6 @@ export class GameState {
     }
     this.isDucking = true;
     this.duckTimer = this.DUCK_DURATION;
-    this.ducksPerformed++;
   }
 
   activateHoverboard(): void {
@@ -296,13 +298,12 @@ export class GameState {
 
   addCombo(amount: number = 1): void {
     this.combo += amount;
-    this.comboTimer = 3.5;
     if (this.combo > this.maxCombo) {
       this.maxCombo = this.combo;
     }
-    if (this.combo >= 2) {
+    if (this.combo >= 1) {
       const colors = fxPalette(this.skin).comboColors;
-      const color = colors[(this.combo - 2) % colors.length];
+      const color = colors[(Math.max(1, this.combo) - 1) % colors.length];
       this.spawnFloatingText(t('float.combo', { combo: this.combo }), 0, -80, color, 20);
     }
   }
@@ -374,8 +375,9 @@ export class GameState {
       return { collision: false, shieldAbsorbed: false, coinCollected: false };
     }
 
-    // Increase score based on speed, combo, and time
-    this.score += clampedDt * 10 * (1 + this.speed) * this.speedMultiplier;
+    // Increase score with time: the cruise speed multiplier is not applied to
+    // score (it only changes pace), so runs stay comparable across speeds.
+    this.score += clampedDt * 10 * (1 + this.speed);
     this.speed = Math.min(1.2, 0.55 + this.score * 0.0003);
 
     // 1. Horizontal Lane Lerp Interpolation
@@ -408,15 +410,6 @@ export class GameState {
       if (this.hoverboardRemainingSec <= 0) {
         this.isHoverboardActive = false;
         this.hoverboardRemainingSec = 0;
-      }
-    }
-
-    // 5. Combo Timer Decay
-    if (this.comboTimer > 0) {
-      this.comboTimer -= clampedDt;
-      if (this.comboTimer <= 0) {
-        this.combo = 1;
-        this.comboTimer = 0;
       }
     }
 
@@ -484,8 +477,7 @@ export class GameState {
               this.defeatElapsed = 0;
               this.defeatMirrored = obs.mirrored === true;
               this.screenShake = 0;
-              this.combo = 1;
-              this.comboTimer = 0;
+              this.combo = 0;
               this.saveHighScore();
             }
           }
@@ -496,15 +488,26 @@ export class GameState {
       if (!obs.cleared && obs.z > 0.98) {
         obs.cleared = true;
         this.obstaclesCleared++;
-        this.addCombo(1);
+        // Action counters only reward obstacles actually cleared in the
+        // player's lane (not ones left behind in a neighbouring lane).
+        const inLane = Math.abs(this.currentLaneX - obs.lane) < 0.55;
+        if (!this.isGameOver && inLane) {
+          if (obs.type === ObstacleType.LOW_HURDLE) {
+            this.jumpsPerformed++;
+          } else if (obs.type === ObstacleType.HIGH_BEAM) {
+            this.ducksPerformed++;
+          }
+        }
+        // Series only tracks coin trails; obstacles award flat bonuses.
+        const multiplier = Math.max(1, this.combo);
         if (obs.type === ObstacleType.LOW_HURDLE) {
-          this.score += 30 * this.combo;
+          this.score += 30 * multiplier;
           this.spawnFloatingText(t('float.cleanLeap'), 0, -60, fxPalette(this.skin).cleanLeapLabel, 16);
         } else if (obs.type === ObstacleType.HIGH_BEAM) {
-          this.score += 30 * this.combo;
+          this.score += 30 * multiplier;
           this.spawnFloatingText(t('float.perfectTuck'), 0, -60, fxPalette(this.skin).perfectTuckLabel, 16);
         } else if (obs.type === ObstacleType.TALL_BLOCK) {
-          this.score += 40 * this.combo;
+          this.score += 40 * multiplier;
           this.spawnFloatingText(t('float.sweetCarve'), 0, -60, fxPalette(this.skin).sweetCarveLabel, 16);
         }
       }
@@ -520,17 +523,34 @@ export class GameState {
       const coin = this.coinsList[i];
       coin.z += clampedDt * (0.45 + this.speed * 0.4) * this.speedMultiplier;
 
+      // A series breaks as soon as a coin is left behind uncollected.
+      if (!coin.collected && coin.z > 0.96) {
+        const trailKey = coin.trailId ?? coin.id;
+        const st = this._coinTrailState(coin);
+        if (st.collected < st.total) {
+          this._coinTrails.delete(trailKey);
+          this.combo = 0;
+        }
+      }
+
       if (!coin.collected && coin.z >= 0.80 && coin.z <= 0.96) {
         const laneDist = Math.abs(this.currentLaneX - coin.lane);
         if (laneDist < 0.5 && this.jumpY < 0.5) {
           coin.collected = true;
           coinCollected = true;
           this.coins += 1;
-          this.addCombo(1);
-          const bonus = 50 * this.combo;
+          const trailKey = coin.trailId ?? coin.id;
+          const st = this._coinTrailState(coin);
+          st.collected += 1;
+          const bonus = 50 * Math.max(1, this.combo);
           this.score += bonus;
           this.createCoinParticles(coin.lane);
           this.spawnFloatingText(`+${bonus}`, (coin.lane - this.currentLaneX) * 110, -45, fxPalette(this.skin).coinLabel, 17);
+          // Series grows only when the whole coin set (trail) is complete.
+          if (st.collected >= st.total) {
+            this._coinTrails.delete(trailKey);
+            this.addCombo(1);
+          }
         }
       }
 
@@ -540,6 +560,16 @@ export class GameState {
     }
 
     return { collision, shieldAbsorbed, coinCollected };
+  }
+
+  private _coinTrailState(coin: Coin): { total: number; collected: number } {
+    const trailKey = coin.trailId ?? coin.id;
+    let st = this._coinTrails.get(trailKey);
+    if (!st) {
+      st = { total: coin.trailSize ?? (coin.trailId === undefined ? 1 : 3), collected: 0 };
+      this._coinTrails.set(trailKey, st);
+    }
+    return st;
   }
 
   spawnWave(): void {
@@ -560,12 +590,17 @@ export class GameState {
   spawnCoinTrail(): void {
     const lanes: Lane[] = [-1, 0, 1];
     const coinLane = lanes[Math.floor(Math.random() * lanes.length)];
-    for (let c = 0; c < 3; c++) {
+    const trailId = this._nextEntityId++;
+    const trailSize = 3;
+    this._coinTrails.set(trailId, { total: trailSize, collected: 0 });
+    for (let c = 0; c < trailSize; c++) {
       this.coinsList.push({
         id: this._nextEntityId++,
         lane: coinLane,
         z: 0.05 + c * 0.06,
         collected: false,
+        trailId,
+        trailSize,
       });
     }
   }
@@ -2785,7 +2820,7 @@ export class RunnerGame {
     const centerAvailable = centerEnd - centerStart;
 
     // Dynamic Swell Streak Pill Badge
-    if (this.state.combo > 1 && !this.state.isHoverboardActive && centerAvailable > 70) {
+    if (this.state.combo >= 1 && !this.state.isHoverboardActive && centerAvailable > 70) {
       const comboW = Math.min(110, centerAvailable);
       const comboH = 28;
       const comboX = centerStart + (centerAvailable - comboW) / 2;

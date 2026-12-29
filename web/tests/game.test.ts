@@ -244,18 +244,21 @@ describe('GameState Logic & Physics Unit Tests', () => {
       expect(coinDeltaZ2).toBeCloseTo(coinDeltaZ1 * 2.0, 3);
     });
 
-    it('scales obstacle spawn progression by speedMultiplier', () => {
+    it('scales obstacle spawn progression by speedMultiplier without inflating score', () => {
       const state1 = new GameState();
       state1.setSpeedMultiplier(1.0);
       const state2 = new GameState();
       state2.setSpeedMultiplier(2.0);
 
       const dt = 0.05;
-      state1.update(dt);
-      state2.update(dt);
+      for (let i = 0; i < 14; i++) {
+        state1.update(dt);
+        state2.update(dt);
+      }
 
-      // Score and spawnTimer progress twice as fast at 2.0x
-      expect(state2.score).toBeGreaterThan(state1.score * 1.5);
+      // Spawn timer progresses twice as fast at 2.0x, but score is not scaled
+      expect(state2.obstacles.length).toBeGreaterThan(state1.obstacles.length);
+      expect(state2.score).toBeCloseTo(state1.score, 6);
     });
 
     it('scales particle movement speed by speedMultiplier', () => {
