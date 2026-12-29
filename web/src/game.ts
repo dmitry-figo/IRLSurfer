@@ -25,6 +25,7 @@ import { fxPalette } from './skinFx';
 import { drawSurferHead } from './surferLook';
 import { OBSTACLE_SIGN_KEYS, drawObstacleSign, type ObstacleSignKind } from './obstacleSigns';
 import { levelForCoins, planRowForCoins } from './difficulty';
+import { layoutHud } from './hudLayout';
 import {
   DefeatAnimation,
   defeatAnimationFor,
@@ -59,6 +60,9 @@ import { drawMoscowOnSevenHills, drawNewYearSky } from './newyear';
 import { drawDedMorozPlayer, drawNewYearGifts, drawSnowdriftMound } from './newyearActors';
 
 export type Lane = -1 | 0 | 1;
+
+/** Number of prizes (coins) making up one complete coin trail. */
+export const COIN_TRAIL_SIZE = 3;
 
 export enum ObstacleType {
   HIGH_BEAM = 'HIGH_BEAM',   // Must duck under (Surf Shack canopy awning)
@@ -591,7 +595,7 @@ export class GameState {
     const lanes: Lane[] = [-1, 0, 1];
     const coinLane = lanes[Math.floor(Math.random() * lanes.length)];
     const trailId = this._nextEntityId++;
-    const trailSize = 3;
+    const trailSize = COIN_TRAIL_SIZE;
     this._coinTrails.set(trailId, { total: trailSize, collected: 0 });
     for (let c = 0; c < trailSize; c++) {
       this.coinsList.push({
@@ -2741,7 +2745,8 @@ export class RunnerGame {
     }
 
     // Dynamic Spacing Calculation with modern typography
-    ctx.font = 'bold 18px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+    const mainFont = 'bold 16px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.font = mainFont;
     const scoreText = t('hud.score', { score: Math.floor(this.state.score) });
     const scoreWidth = ctx.measureText ? ctx.measureText(scoreText).width : 100;
     const scoreX = hudScoreX(menuLayout);
@@ -2754,18 +2759,37 @@ export class RunnerGame {
     // Collectible surfcoins (dynamically placed past score)
     const starfishText = t('hud.prizes', { coins: this.state.coins });
     const starfishWidth = ctx.measureText ? ctx.measureText(starfishText).width : 120;
-    const starfishX = scoreX + scoreWidth + 24;
-
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillText(starfishText, starfishX, hudY + 31);
 
     // Difficulty level pill (level is set by the earned surfcoins)
     const levelText = t('hud.level', { level: levelForCoins(this.state.coins) });
     ctx.font = 'bold 12px "Outfit", "Plus Jakarta Sans", sans-serif';
     const levelTextW = ctx.measureText ? ctx.measureText(levelText).width : 40;
-    const levelW = levelTextW + 16;
+    const comboText = this.state.combo >= 1 ? t('hud.combo', { combo: this.state.combo }) : '';
+    const comboTextW = ctx.measureText ? ctx.measureText(comboText).width : 60;
+    ctx.font = mainFont;
+    const bestText = t('hud.best', { best: this.state.highScore });
+    const bestWidth = ctx.measureText ? ctx.measureText(bestText).width : 110;
+
+    const layout = layoutHud({
+      hudX,
+      hudW,
+      scoreX,
+      scoreW: scoreWidth,
+      coinsW: starfishWidth,
+      levelTextW,
+      bestW: bestWidth,
+      comboTextW,
+    });
+
+    // Collectible surfcoins (placed past score)
+    const starfishX = layout.starfishX;
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillText(starfishText, starfishX, hudY + 31);
+
+    // Difficulty level pill (level is set by the earned surfcoins)
+    const levelW = layout.levelW;
     const levelH = 24;
-    const levelX = starfishX + starfishWidth + 12;
+    const levelX = layout.levelX;
     const levelY = hudY + 13;
 
     ctx.fillStyle = 'rgba(52, 211, 153, 0.18)';
@@ -2780,14 +2804,14 @@ export class RunnerGame {
     ctx.fillStyle = '#a7f3d0';
     ctx.textAlign = 'center';
     ctx.fillText(levelText, levelX + levelW / 2, levelY + 16);
-    ctx.font = 'bold 18px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.font = mainFont;
     ctx.textAlign = 'left';
 
     // Speed multiplier pill badge (anchored on right)
     const speedText = t('hud.cruise', { speed: this.speedMultiplier.toFixed(1) });
-    const pillW = 98;
+    const pillW = layout.cruiseW;
     const pillH = 26;
-    const pillX = hudX + hudW - pillW - 14;
+    const pillX = layout.cruiseX;
     const pillY = hudY + 12;
 
     ctx.fillStyle = 'rgba(14, 28, 48, 0.8)';
@@ -2805,25 +2829,18 @@ export class RunnerGame {
     ctx.fillText(speedText, pillX + pillW / 2, pillY + 17);
 
     // High score (anchored left of speed pill)
-    ctx.font = 'bold 18px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
-    const bestText = t('hud.best', { best: this.state.highScore });
-    const bestWidth = ctx.measureText ? ctx.measureText(bestText).width : 85;
-    const bestX = pillX - 18;
+    ctx.font = mainFont;
+    const bestX = layout.bestX;
 
     ctx.fillStyle = '#fed7aa';
     ctx.textAlign = 'right';
     ctx.fillText(bestText, bestX, hudY + 31);
 
-    // Dynamic Center Area for Swell Streak Badge or Super-Surf Bar
-    const centerStart = levelX + levelW + 14;
-    const centerEnd = bestX - bestWidth - 14;
-    const centerAvailable = centerEnd - centerStart;
-
-    // Dynamic Swell Streak Pill Badge
-    if (this.state.combo >= 1 && !this.state.isHoverboardActive && centerAvailable > 70) {
-      const comboW = Math.min(110, centerAvailable);
+    // Dynamic Swell Streak Pill Badge (reserved center slot, never hidden by digits)
+    if (this.state.combo >= 1 && !this.state.isHoverboardActive && layout.combo.w > 0) {
+      const comboW = layout.combo.w;
       const comboH = 28;
-      const comboX = centerStart + (centerAvailable - comboW) / 2;
+      const comboX = layout.combo.x;
       ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
       this.drawRoundedRect(ctx, comboX, hudY + 11, comboW, comboH, 8);
       ctx.fill();
@@ -2834,16 +2851,16 @@ export class RunnerGame {
       ctx.stroke();
 
       ctx.fillStyle = '#fef08a';
-      ctx.font = 'bold 12px "Outfit", "Plus Jakarta Sans", sans-serif';
+      ctx.font = `bold ${layout.combo.fontSize}px "Outfit", "Plus Jakarta Sans", sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillText(t('hud.combo', { combo: this.state.combo }), comboX + comboW / 2, hudY + 29);
+      ctx.fillText(comboText, comboX + comboW / 2, hudY + 29);
     }
 
     // Super-Surf Wave Shield status bar
     if (this.state.isHoverboardActive) {
       const remainingPct = this.state.hoverboardRemainingSec / this.state.HOVERBOARD_DURATION;
-      const barW = Math.min(145, Math.max(80, centerAvailable > 80 ? centerAvailable : 145));
-      const barX = centerAvailable > 80 ? centerStart + (centerAvailable - barW) / 2 : w / 2 - barW / 2;
+      const barW = layout.shield.w;
+      const barX = layout.shield.x;
       ctx.fillStyle = 'rgba(8, 19, 37, 0.85)';
       this.drawRoundedRect(ctx, barX, hudY + 13, barW, 24, 6);
       ctx.fill();
@@ -2918,9 +2935,16 @@ export class RunnerGame {
     // Run Summary Grid with refined coastal typography
     ctx.fillStyle = '#f8fafc';
     ctx.font = '600 16px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText(t('gameOver.finalScore', { score: Math.floor(this.state.score) }), w / 2, cardY + 115);
+    ctx.fillText(t('gameOver.finalScore', { score: Math.floor(this.state.score / 100) }), w / 2, cardY + 115);
     ctx.fillText(t('gameOver.starfish', { coins: this.state.coins }), w / 2, cardY + 155);
-    ctx.fillText(t('gameOver.maxCombo', { combo: this.state.maxCombo }), w / 2, cardY + 195);
+    ctx.fillText(
+      t('gameOver.maxCombo', {
+        prizes: COIN_TRAIL_SIZE,
+        trails: this.state.maxCombo,
+      }),
+      w / 2,
+      cardY + 195,
+    );
     ctx.fillText(t('gameOver.obstacles', { count: this.state.obstaclesCleared }), w / 2, cardY + 235);
     ctx.fillText(
       t('gameOver.leapsTucks', { jumps: this.state.jumpsPerformed, ducks: this.state.ducksPerformed }),

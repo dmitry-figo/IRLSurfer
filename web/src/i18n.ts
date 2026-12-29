@@ -307,7 +307,7 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
   'gameOver.summary': { ru: 'ИТОГИ ПОКАТУШЕК ЭТОГО ЗАКАТА', en: 'SUNSET RUN SUMMARY' },
   'gameOver.finalScore': { ru: 'ИТОГОВЫЙ СЧЁТ: {score}', en: 'FINAL SCORE: {score}' },
   'gameOver.starfish': { ru: 'СОБРАНО СЁРФКОИНОВ: {coins}', en: 'SURFCOINS COLLECTED: {coins}' },
-  'gameOver.maxCombo': { ru: 'МАКС. СЕРИЯ: x{combo}', en: 'MAX SWELL STREAK: x{combo}' },
+  'gameOver.maxCombo': { ru: 'МАКС. СЕРИЯ: {prizes}x{trails}', en: 'MAX SWELL STREAK: {prizes}x{trails}' },
   'gameOver.obstacles': { ru: 'ПРЕПЯТСТВИЙ ПРОЙДЕНО: {count}', en: 'OBSTACLES CLEARED: {count}' },
   'gameOver.leapsTucks': { ru: 'ПРЫЖКОВ / НЫРКОВ: {jumps} / {ducks}', en: 'LEAPS / TUCKS: {jumps} / {ducks}' },
   'gameOver.replay': {
