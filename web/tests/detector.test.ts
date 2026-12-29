@@ -136,18 +136,19 @@ describe('GestureDetector Unit Tests', () => {
     expect(evs).toEqual([]);
     expect(detector.currentLane).toBe(1);
 
-    // Return to center: dx drops below exit_lane_thresh (0.4) -> mirrored_x <= 0.57 -> center_x >= 0.43
-    evs = detector.processFrame(createDummyFrame(2.7, 0.48, 0.5, 0.2));
+    // Return to center: dx drops below exit_lane_thresh (0.4) -> mirrored_x <= 0.57 -> center_x >= 0.43.
+    // Frames in the lane tests are spaced past LANE_COOLDOWN_SEC (0.35 s).
+    evs = detector.processFrame(createDummyFrame(2.9, 0.48, 0.5, 0.2));
     expect(evs).toEqual([GestureEvent.LANE_LEFT]);
     expect(detector.currentLane).toBe(0);
 
     // Step physical left: mirrored_x decreases -> dx <= -0.6 -> mirrored_x <= 0.38 -> center_x >= 0.62
-    evs = detector.processFrame(createDummyFrame(2.8, 0.65, 0.5, 0.2));
+    evs = detector.processFrame(createDummyFrame(3.3, 0.65, 0.5, 0.2));
     expect(evs).toEqual([GestureEvent.LANE_LEFT]);
     expect(detector.currentLane).toBe(-1);
 
     // Return to center from left: dx >= -0.4 -> mirrored_x >= 0.42 -> center_x <= 0.58
-    evs = detector.processFrame(createDummyFrame(2.9, 0.50, 0.5, 0.2));
+    evs = detector.processFrame(createDummyFrame(3.7, 0.50, 0.5, 0.2));
     expect(evs).toEqual([GestureEvent.LANE_RIGHT]);
     expect(detector.currentLane).toBe(0);
   });
@@ -160,9 +161,14 @@ describe('GestureDetector Unit Tests', () => {
     detector.processFrame(createDummyFrame(2.5, 0.65, 0.5, 0.2));
     expect(detector.currentLane).toBe(-1);
 
-    // Instant sweep all the way to right lane: center_x = 0.35 -> mirrored_x = 0.65 -> dx = 0.75 >= enter_lane_thresh
-    const evs = detector.processFrame(createDummyFrame(2.6, 0.35, 0.5, 0.2));
-    expect(evs).toEqual([GestureEvent.LANE_RIGHT, GestureEvent.LANE_RIGHT]);
+    // Sweep all the way to right lane: center_x = 0.35 -> mirrored_x = 0.65 -> dx = 0.75 >= enter_lane_thresh.
+    // One step per frame (see detectorLane.test.ts): left -> centre, then centre -> right after the cooldown.
+    let evs = detector.processFrame(createDummyFrame(2.9, 0.35, 0.5, 0.2));
+    expect(evs).toEqual([GestureEvent.LANE_RIGHT]);
+    expect(detector.currentLane).toBe(0);
+
+    evs = detector.processFrame(createDummyFrame(3.3, 0.35, 0.5, 0.2));
+    expect(evs).toEqual([GestureEvent.LANE_RIGHT]);
     expect(detector.currentLane).toBe(1);
   });
 

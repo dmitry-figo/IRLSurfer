@@ -283,7 +283,8 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
   // --- Game canvas HUD ----------------------------------------------------
   'hud.skin': { ru: 'Скин', en: 'Skin' },
   'hud.score': { ru: 'СЧЁТ: {score}', en: 'SCORE: {score}' },
-  'hud.prizes': { ru: '★ ПРИЗЫ: {coins}', en: '★ PRIZES: {coins}' },
+  'hud.prizes': { ru: '★ СЁРФКОИНЫ: {coins}', en: '★ SURFCOINS: {coins}' },
+  'hud.level': { ru: 'УР. {level}', en: 'LVL {level}' },
   'hud.best': { ru: 'РЕКОРД: {best}', en: 'BEST: {best}' },
   'hud.combo': { ru: 'СЕРИЯ x{combo}!', en: 'SWELL x{combo}!' },
   'hud.superSurfActive': { ru: 'СУПЕР-СЁРФ АКТИВЕН', en: 'SUPER-SURF ACTIVE' },
@@ -305,7 +306,7 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
   'gameOver.newRecord': { ru: '🏆 ДА У НАС ТУТ НОВЫЙ РЕКОРД! 🏆', en: '🏆 NEW BEACH RECORD! 🏆' },
   'gameOver.summary': { ru: 'ИТОГИ ПОКАТУШЕК ЭТОГО ЗАКАТА', en: 'SUNSET RUN SUMMARY' },
   'gameOver.finalScore': { ru: 'ИТОГОВЫЙ СЧЁТ: {score}', en: 'FINAL SCORE: {score}' },
-  'gameOver.starfish': { ru: 'СОБРАНО ЗВЁЗД: {coins}', en: 'STARFISH COLLECTED: {coins}' },
+  'gameOver.starfish': { ru: 'СОБРАНО СЁРФКОИНОВ: {coins}', en: 'SURFCOINS COLLECTED: {coins}' },
   'gameOver.maxCombo': { ru: 'МАКС. СЕРИЯ: x{combo}', en: 'MAX SWELL STREAK: x{combo}' },
   'gameOver.obstacles': { ru: 'ПРЕПЯТСТВИЙ ПРОЙДЕНО: {count}', en: 'OBSTACLES CLEARED: {count}' },
   'gameOver.leapsTucks': { ru: 'ПРЫЖКОВ / НЫРКОВ: {jumps} / {ducks}', en: 'LEAPS / TUCKS: {jumps} / {ducks}' },

@@ -27,7 +27,7 @@ function mockCtx(): CanvasRenderingContext2D {
 }
 
 const proj = {
-  x: (lane: number, z: number, w: number, vx: number) => vx + lane * 120 * z,
+  x: (lane: number, z: number, _w: number, vx: number) => vx + lane * 120 * z,
   y: (z: number, h: number, hy: number) => hy + (h - hy) * z,
 };
 

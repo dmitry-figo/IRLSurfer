@@ -6,7 +6,17 @@
  * three lanes. DOM-free so the whole ramp is unit-testable in Node.
  */
 
-import type { PlannedObstacle, Rng, SpawnLane, SpawnObstacleKind } from './spawnPlan';
+export type SpawnLane = -1 | 0 | 1;
+export type SpawnObstacleKind = 'HIGH_BEAM' | 'LOW_HURDLE' | 'TALL_BLOCK';
+
+export interface PlannedObstacle {
+  lane: SpawnLane;
+  type: SpawnObstacleKind;
+  /** Randomly mirrored art: the same obstacle drawn flipped horizontally. */
+  mirrored: boolean;
+}
+
+export type Rng = () => number;
 
 /**
  * Row obstacle kinds:

@@ -24,7 +24,7 @@ import {
 import { fxPalette } from './skinFx';
 import { drawSurferHead } from './surferLook';
 import { OBSTACLE_SIGN_KEYS, drawObstacleSign, type ObstacleSignKind } from './obstacleSigns';
-import { planRowForCoins } from './difficulty';
+import { levelForCoins, planRowForCoins } from './difficulty';
 import {
   DefeatAnimation,
   defeatAnimationFor,
@@ -2716,13 +2716,37 @@ export class RunnerGame {
     ctx.textAlign = 'left';
     ctx.fillText(scoreText, scoreX, hudY + 31);
 
-    // Collectible prizes (dynamically placed past score)
+    // Collectible surfcoins (dynamically placed past score)
     const starfishText = t('hud.prizes', { coins: this.state.coins });
     const starfishWidth = ctx.measureText ? ctx.measureText(starfishText).width : 120;
     const starfishX = scoreX + scoreWidth + 24;
 
     ctx.fillStyle = '#fbbf24';
     ctx.fillText(starfishText, starfishX, hudY + 31);
+
+    // Difficulty level pill (level is set by the earned surfcoins)
+    const levelText = t('hud.level', { level: levelForCoins(this.state.coins) });
+    ctx.font = 'bold 12px "Outfit", "Plus Jakarta Sans", sans-serif';
+    const levelTextW = ctx.measureText ? ctx.measureText(levelText).width : 40;
+    const levelW = levelTextW + 16;
+    const levelH = 24;
+    const levelX = starfishX + starfishWidth + 12;
+    const levelY = hudY + 13;
+
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.18)';
+    this.drawRoundedRect(ctx, levelX, levelY, levelW, levelH, 8);
+    ctx.fill();
+
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 1.2;
+    this.drawRoundedRect(ctx, levelX, levelY, levelW, levelH, 8);
+    ctx.stroke();
+
+    ctx.fillStyle = '#a7f3d0';
+    ctx.textAlign = 'center';
+    ctx.fillText(levelText, levelX + levelW / 2, levelY + 16);
+    ctx.font = 'bold 18px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'left';
 
     // Speed multiplier pill badge (anchored on right)
     const speedText = t('hud.cruise', { speed: this.speedMultiplier.toFixed(1) });
@@ -2756,7 +2780,7 @@ export class RunnerGame {
     ctx.fillText(bestText, bestX, hudY + 31);
 
     // Dynamic Center Area for Swell Streak Badge or Super-Surf Bar
-    const centerStart = starfishX + starfishWidth + 14;
+    const centerStart = levelX + levelW + 14;
     const centerEnd = bestX - bestWidth - 14;
     const centerAvailable = centerEnd - centerStart;
 

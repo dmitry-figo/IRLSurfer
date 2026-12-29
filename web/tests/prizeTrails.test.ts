@@ -1,19 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { MAX_DODGE_PER_ROW, obstaclesPerRow, planObstacleRow } from '../src/spawnPlan';
 import { drawSnowmanObstacles } from '../src/snowmanActors';
 import { drawWinterObstacles } from '../src/winterActors';
 import { GameState } from '../src/game';
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const proj = {
   x: (lane: number, z: number, _w: number, vx: number) => vx + lane * 120 * z,
@@ -71,68 +59,6 @@ function opCtx(): OpCtx {
   }) as unknown as CanvasRenderingContext2D;
   return { ctx, ops };
 }
-
-describe('Obstacle row difficulty ramp', () => {
-  it('grows the row gradually from 1 to 3 obstacles and never exceeds 3', () => {
-    expect(obstaclesPerRow(0)).toBe(1);
-    let prev = obstaclesPerRow(0);
-    for (let score = 0; score <= 5000; score += 25) {
-      const n = obstaclesPerRow(score);
-      expect(n).toBeGreaterThanOrEqual(prev);
-      expect(n).toBeGreaterThanOrEqual(1);
-      expect(n).toBeLessThanOrEqual(3);
-      prev = n;
-    }
-    expect(obstaclesPerRow(200)).toBeGreaterThan(obstaclesPerRow(0));
-    expect(obstaclesPerRow(1200)).toBe(3);
-  });
-
-  it('places exactly obstaclesPerRow obstacles on distinct lanes', () => {
-    for (const score of [0, 200, 1200]) {
-      for (let i = 0; i < 120; i++) {
-        const row = planObstacleRow(score, mulberry32(i * 7919 + score + 1));
-        expect(row.length).toBe(obstaclesPerRow(score));
-        const lanes = new Set(row.map((o) => o.lane));
-        expect(lanes.size).toBe(row.length);
-        for (const o of row) {
-          expect([-1, 0, 1]).toContain(o.lane);
-          expect(typeof o.mirrored).toBe('boolean');
-        }
-      }
-    }
-  });
-
-  it('covers the whole row at max difficulty but caps dodge obstacles at two', () => {
-    for (let i = 0; i < 40; i++) {
-      const row = planObstacleRow(5000, mulberry32(i + 31));
-      expect(row.length).toBe(3);
-      expect(new Set(row.map((o) => o.lane)).size).toBe(3);
-      const dodges = row.filter((o) => o.type === 'TALL_BLOCK').length;
-      expect(dodges).toBeLessThanOrEqual(MAX_DODGE_PER_ROW);
-      // at least one lane stays passable with jump / duck
-      expect(row.some((o) => o.type !== 'TALL_BLOCK')).toBe(true);
-    }
-    // rng always yielding the dodge kind must still be capped
-    const dodgeHeavy = planObstacleRow(5000, () => 0.99);
-    const dodges = dodgeHeavy.filter((o) => o.type === 'TALL_BLOCK').length;
-    expect(dodges).toBe(MAX_DODGE_PER_ROW);
-    expect(dodgeHeavy.some((o) => o.type !== 'TALL_BLOCK')).toBe(true);
-  });
-
-  it('randomly alternates direct and mirrored art for the same seed stream', () => {
-    let mirrored = 0;
-    let direct = 0;
-    for (let i = 0; i < 400; i++) {
-      for (const o of planObstacleRow(0, mulberry32(i + 101))) {
-        if (o.mirrored) mirrored++;
-        else direct++;
-      }
-    }
-    expect(mirrored).toBeGreaterThan(80);
-    expect(direct).toBeGreaterThan(80);
-    expect(planObstacleRow(0, mulberry32(7))).toEqual(planObstacleRow(0, mulberry32(7)));
-  });
-});
 
 describe('Prize trails sit between obstacle rows', () => {
   it('never shares a z row with obstacles during play', () => {
