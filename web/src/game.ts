@@ -21,7 +21,7 @@ import {
   hudScoreX,
   skinMenuLayout,
 } from './skinMenu';
-import { fxPalette } from './skinFx';
+import { fxPalette, isWinterFxSkin } from './skinFx';
 import { drawSurferHead } from './surferLook';
 import { OBSTACLE_SIGN_KEYS, drawObstacleSign, type ObstacleSignKind } from './obstacleSigns';
 import { levelForCoins, planRowForCoins } from './difficulty';
@@ -3172,15 +3172,44 @@ export class RunnerGame {
     ctx.stroke();
     ctx.shadowBlur = 0;
 
-    // Header Title
+    // Header Title: frosty ice styling for every snow skin, warm sunset for classic
     ctx.textAlign = 'center';
-    if (isRecord) {
+    const isWinterReport = isWinterFxSkin(this._skin);
+    const titleFont = 'bold 28px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+    if (isWinterReport) {
+      const title = isRecord ? t('gameOver.newRecord') : t('gameOver.summarySnow');
+      ctx.save();
+      ctx.font = titleFont;
+      const frostGrad = ctx.createLinearGradient(w / 2 - 170, 0, w / 2 + 170, 0);
+      frostGrad.addColorStop(0, '#7dd3fc');
+      frostGrad.addColorStop(0.3, '#e0f2fe');
+      frostGrad.addColorStop(0.55, '#ffffff');
+      frostGrad.addColorStop(0.8, '#bae6fd');
+      frostGrad.addColorStop(1, '#38bdf8');
+      ctx.fillStyle = frostGrad;
+      ctx.shadowColor = 'rgba(186, 230, 253, 0.85)';
+      ctx.shadowBlur = 16;
+      ctx.fillText(title, w / 2, cardY + 54);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.75)';
+      ctx.lineWidth = 0.8;
+      ctx.strokeText(title, w / 2, cardY + 54);
+      // Frost sparkles flanking the title.
+      const titleW = ctx.measureText ? ctx.measureText(title).width : 300;
+      ctx.font = 'bold 20px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillStyle = '#e0f2fe';
+      ctx.shadowColor = 'rgba(125, 211, 252, 0.8)';
+      ctx.shadowBlur = 10;
+      ctx.fillText('❄', w / 2 - titleW / 2 - 18, cardY + 52);
+      ctx.fillText('❄', w / 2 + titleW / 2 + 18, cardY + 52);
+      ctx.restore();
+    } else if (isRecord) {
       ctx.fillStyle = '#fbbf24';
-      ctx.font = 'bold 28px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.font = titleFont;
       ctx.fillText(t('gameOver.newRecord'), w / 2, cardY + 54);
     } else {
       ctx.fillStyle = '#f97316';
-      ctx.font = 'bold 28px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.font = titleFont;
       ctx.fillText(t('gameOver.summary'), w / 2, cardY + 54);
     }
 

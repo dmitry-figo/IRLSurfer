@@ -307,6 +307,7 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
   // --- Game over card -----------------------------------------------------
   'gameOver.newRecord': { ru: '🏆 ДА У НАС ТУТ НОВЫЙ РЕКОРД! 🏆', en: '🏆 NEW BEACH RECORD! 🏆' },
   'gameOver.summary': { ru: 'ИТОГИ ПОКАТУШЕК ЭТОГО ЗАКАТА', en: 'SUNSET RUN SUMMARY' },
+  'gameOver.summarySnow': { ru: 'Итоги этого снегопада', en: 'Snowfall summary' },
   'gameOver.finalScore': { ru: 'Итоговый счёт: {score}', en: 'Final score: {score}' },
   'gameOver.starfish': {
     ru: 'Заработано монет: {coins} серфкоинов',
