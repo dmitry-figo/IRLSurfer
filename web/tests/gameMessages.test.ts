@@ -100,6 +100,6 @@ describe('Supportive in-game messages are meaningful and not spammy', () => {
     const last = state.floatingTexts[state.floatingTexts.length - 1];
     expect(last.text).toBe(`СЕРИЯ ${COIN_TRAIL_SIZE}x1!`);
     expect(t('hud.combo', { prizes: COIN_TRAIL_SIZE, trails: 2 })).toBe('СЕРИЯ 3x2');
-    expect(t('gameOver.maxCombo', { prizes: 3, trails: 2 })).toBe('МАКС. СЕРИЯ: 3x2');
+    expect(t('gameOver.maxCombo', { prizes: 3, trails: 2 })).toBe('Макс. серия: 3x2');
   });
 });

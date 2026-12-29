@@ -261,7 +261,9 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
   'hud.statusCalibDistance': { ru: 'КАЛИБРОВКА НА ПАУЗЕ: ДИСТАНЦИЯ', en: 'CALIBRATION PAUSED: DISTANCE' },
   'hud.statusCalib': { ru: 'КАЛИБРОВКА ПРЯМОЙ ПОЗЫ...', en: 'CALIBRATING READY STANCE...' },
   'hud.statusPaused': { ru: 'КОНТРОЛЛЕР НА ПАУЗЕ', en: 'CONTROLLER PAUSED' },
-  'hud.cruise': { ru: '{speed}x СКОРОСТЬ', en: '{speed}x SPEED' },
+  'hud.cruise': { ru: '{speed}x', en: '{speed}x' },
+  'hud.cruiseIcon': { ru: '»»»', en: '»»»' },
+  'hud.cruiseHint': { ru: 'СКОРОСТЬ: {speed}x', en: 'SPEED: {speed}x' },
   'hud.laneCenter': { ru: 'ЗОНА: ЦЕНТР', en: 'ZONE: CENTER' },
   'hud.laneLeft': { ru: 'ЗОНА: СЛЕВА', en: 'ZONE: LEFT' },
   'hud.laneRight': { ru: 'ЗОНА: СПРАВА', en: 'ZONE: RIGHT' },
@@ -283,8 +285,8 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
   // --- Game canvas HUD ----------------------------------------------------
   'hud.skin': { ru: 'Скин', en: 'Skin' },
   'hud.score': { ru: 'СЧЁТ: {score}', en: 'SCORE: {score}' },
-  'hud.prizes': { ru: '★ СЁРФКОИНЫ: {coins}', en: '★ SURFCOINS: {coins}' },
-  'hud.level': { ru: 'УР. {level}', en: 'LVL {level}' },
+  'hud.prizes': { ru: '★ МОНЕТ: {coins}', en: '★ COINS: {coins}' },
+  'hud.level': { ru: '⚡ УРОВЕНЬ: {level}', en: '⚡ LEVEL: {level}' },
   'hud.best': { ru: 'РЕКОРД: {best}', en: 'BEST: {best}' },
   'hud.combo': { ru: 'СЕРИЯ {prizes}x{trails}', en: 'SWELL {prizes}x{trails}' },
   'hud.superSurfActive': { ru: 'ВОЛНОВОЙ ЩИТ', en: 'WAVE SHIELD' },
@@ -305,14 +307,17 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
   // --- Game over card -----------------------------------------------------
   'gameOver.newRecord': { ru: '🏆 ДА У НАС ТУТ НОВЫЙ РЕКОРД! 🏆', en: '🏆 NEW BEACH RECORD! 🏆' },
   'gameOver.summary': { ru: 'ИТОГИ ПОКАТУШЕК ЭТОГО ЗАКАТА', en: 'SUNSET RUN SUMMARY' },
-  'gameOver.finalScore': { ru: 'ИТОГОВЫЙ СЧЁТ: {score}', en: 'FINAL SCORE: {score}' },
-  'gameOver.starfish': { ru: 'СОБРАНО СЁРФКОИНОВ: {coins}', en: 'SURFCOINS COLLECTED: {coins}' },
-  'gameOver.maxCombo': { ru: 'МАКС. СЕРИЯ: {prizes}x{trails}', en: 'MAX SWELL STREAK: {prizes}x{trails}' },
-  'gameOver.obstacles': { ru: 'ПРЕПЯТСТВИЙ ПРОЙДЕНО: {count}', en: 'OBSTACLES CLEARED: {count}' },
-  'gameOver.leapsTucks': { ru: 'ПРЫЖКОВ / НЫРКОВ: {jumps} / {ducks}', en: 'LEAPS / TUCKS: {jumps} / {ducks}' },
+  'gameOver.finalScore': { ru: 'Итоговый счёт: {score}', en: 'Final score: {score}' },
+  'gameOver.starfish': {
+    ru: 'Заработано монет: {coins} серфкоинов',
+    en: 'Coins earned: {coins} surfcoins',
+  },
+  'gameOver.maxCombo': { ru: 'Макс. серия: {prizes}x{trails}', en: 'Max swell streak: {prizes}x{trails}' },
+  'gameOver.obstacles': { ru: 'Препятствий пройдено: {count}', en: 'Obstacles cleared: {count}' },
+  'gameOver.leapsTucks': { ru: 'Прыжков / нырков: {jumps} / {ducks}', en: 'Leaps / tucks: {jumps} / {ducks}' },
   'gameOver.replay': {
-    ru: 'НАЖМИТЕ ПРОБЕЛ ИЛИ ПРЫГНИТЕ, ЧТОБЫ НАЧАТЬ',
-    en: 'PRESS SPACE OR JUMP TO CATCH THE NEXT WAVE',
+    ru: 'Нажмите пробел или прыгните, чтобы начать',
+    en: 'Press space or jump to catch the next wave',
   },
 };
 

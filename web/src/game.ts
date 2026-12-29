@@ -32,7 +32,7 @@ import {
   reindeerKickDue,
   snowImpactSound,
 } from './snowAudio';
-import { layoutHud } from './hudLayout';
+import { hudLevelSlots, hudScoreSlots, hoverSpeedHint, layoutHud, speedHintRect, speedPillRect } from './hudLayout';
 import {
   DefeatAnimation,
   defeatAnimationFor,
@@ -2943,8 +2943,13 @@ export class RunnerGame {
     // Dynamic Spacing Calculation with modern typography
     const mainFont = 'bold 16px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.font = mainFont;
-    const scoreText = t('hud.score', { score: Math.floor(this.state.score) });
-    const scoreWidth = ctx.measureText ? ctx.measureText(scoreText).width : 100;
+    const scoreValue = Math.floor(this.state.score);
+    const scoreText = t('hud.score', { score: scoreValue });
+    // Reserve at least 4 digit slots so the HUD bar does not shift as score grows.
+    const scoreReserveText = t('hud.score', {
+      score: '0'.repeat(hudScoreSlots(scoreValue)),
+    });
+    const scoreWidth = ctx.measureText ? ctx.measureText(scoreReserveText).width : 100;
     const scoreX = hudScoreX(menuLayout);
 
     // Score display
@@ -2957,9 +2962,14 @@ export class RunnerGame {
     const starfishWidth = ctx.measureText ? ctx.measureText(starfishText).width : 120;
 
     // Difficulty level pill (level is set by the earned surfcoins)
-    const levelText = t('hud.level', { level: levelForCoins(this.state.coins) });
+    const levelValue = levelForCoins(this.state.coins);
+    const levelText = t('hud.level', { level: levelValue });
+    // Reserve 3 digit slots so the pill keeps a stable width.
+    const levelReserveText = t('hud.level', {
+      level: '0'.repeat(hudLevelSlots(levelValue)),
+    });
     ctx.font = 'bold 12px "Outfit", "Plus Jakarta Sans", sans-serif';
-    const levelTextW = ctx.measureText ? ctx.measureText(levelText).width : 40;
+    const levelTextW = ctx.measureText ? ctx.measureText(levelReserveText).width : 40;
     const comboText =
       this.state.combo >= 1
         ? t('hud.combo', { prizes: COIN_TRAIL_SIZE, trails: this.state.combo })
@@ -2968,6 +2978,24 @@ export class RunnerGame {
     ctx.font = mainFont;
     const bestText = t('hud.best', { best: this.state.highScore });
     const bestWidth = ctx.measureText ? ctx.measureText(bestText).width : 110;
+
+    // Compact speed pill: icon + fixed-width N.NNx caption (widest digits are
+    // reserved via '0.00' so the pill stays stable as the pace warms up).
+    const speedFont = 'bold 11px "Outfit", "Plus Jakarta Sans", sans-serif';
+    const speedIconFont = 'bold 15px "Outfit", "Plus Jakarta Sans", sans-serif';
+    const speedIcon = t('hud.cruiseIcon');
+    ctx.font = speedIconFont;
+    const speedIconW = ctx.measureText ? ctx.measureText(speedIcon).width : 20;
+    ctx.font = speedFont;
+    const speedCaption = this.state.speed.toFixed(2);
+    const speedText = t('hud.cruise', { speed: speedCaption });
+    const speedTextW = ctx.measureText ? ctx.measureText(speedText).width : 30;
+    const speedHintText = t('hud.cruiseHint', { speed: speedCaption });
+    const speedReserveText = t('hud.cruise', { speed: '0.00' });
+    const speedGap = 3;
+    const speedReserveW =
+      (ctx.measureText ? ctx.measureText(speedReserveText).width : 30) + speedIconW + speedGap;
+    ctx.font = mainFont;
 
     const layout = layoutHud({
       hudX,
@@ -2978,6 +3006,7 @@ export class RunnerGame {
       levelTextW,
       bestW: bestWidth,
       comboTextW,
+      cruiseTextW: speedReserveW,
     });
 
     // Collectible surfcoins (placed past score)
@@ -3006,12 +3035,14 @@ export class RunnerGame {
     ctx.font = mainFont;
     ctx.textAlign = 'left';
 
-    // Speed multiplier pill badge (anchored on right)
-    const speedText = t('hud.cruise', { speed: this.speedMultiplier.toFixed(1) });
-    const pillW = layout.cruiseW;
-    const pillH = 26;
-    const pillX = layout.cruiseX;
-    const pillY = hudY + 12;
+    // HUD shows the game's own warming pace (0.55 -> 1.20), which drives the
+    // score rate and obstacle tempo; the external adaptation multiplier stays
+    // in the CV controller and is not displayed as the game's speed.
+    const pill = speedPillRect(layout, hudY);
+    const pillW = pill.w;
+    const pillH = pill.h;
+    const pillX = pill.x;
+    const pillY = pill.y;
 
     ctx.fillStyle = 'rgba(14, 28, 48, 0.8)';
     this.drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 8);
@@ -3022,10 +3053,40 @@ export class RunnerGame {
     this.drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 8);
     ctx.stroke();
 
+    // Pictogram (larger, coin-star yellow) + N.NNx caption, centered as a group.
+    const speedGroupW = speedIconW + speedGap + speedTextW;
+    const speedGroupX = pillX + (pillW - speedGroupW) / 2;
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = speedIconFont;
+    ctx.fillText(speedIcon, speedGroupX, pillY + pillH / 2);
     ctx.fillStyle = '#7dd3fc';
-    ctx.font = 'bold 11px "Outfit", "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(speedText, pillX + pillW / 2, pillY + 17);
+    ctx.font = speedFont;
+    ctx.fillText(speedText, speedGroupX + speedIconW + speedGap, pillY + pillH / 2 + 0.5);
+    ctx.restore();
+
+    // Word "speed" lives only in the hover hint; the pill keeps pictogram + N.NNx.
+    if (
+      this._hudPointer !== null &&
+      hoverSpeedHint(layout, hudY, speedHintText, this._hudPointer.x, this._hudPointer.y)
+    ) {
+      const hint = speedHintRect(layout, hudY, speedHintText);
+      ctx.save();
+      this.drawRoundedRect(ctx, hint.x, hint.y, hint.w, hint.h, 8);
+      ctx.fillStyle = 'rgba(8, 19, 37, 0.9)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.lineWidth = 1.1;
+      this.drawRoundedRect(ctx, hint.x, hint.y, hint.w, hint.h, 8);
+      ctx.stroke();
+      ctx.font = 'bold 11px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText(speedHintText, hint.x + hint.w / 2, hint.y + hint.h / 2 + 4);
+      ctx.restore();
+    }
 
     // High score (anchored left of speed pill)
     ctx.font = mainFont;
