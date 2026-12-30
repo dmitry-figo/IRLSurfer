@@ -9,22 +9,25 @@
  * then the upside-down puzzled face between the antlers, then the second front
  * leg. A normal reindeer glides left -> right, a mirrored one right -> left.
  *
- * The insert simply pans a static wide picture (reindeer-pov-center-modified.svg):
- * its width is 3x the frame, and the whole picture slides linearly left or
- * right across the frame (right for a normal reindeer, left for a mirrored one).
- * Purely translational — no rotation, no vertical drift, no carousel.
+ * The insert simply pans a static wide picture (reindeer-pov-duck.svg):
+ * its width is 2x the frame, and the whole picture slides left or right across
+ * the frame (right for a normal reindeer, left for a mirrored one). Purely
+ * translational — no rotation, no vertical drift, no carousel.
+ *
+ * The picture is dragged across the frame at a constant, uniform speed; the
+ * whole insert lasts REINDEER_POV_DURATION_SEC (1.5s).
  */
 
 /** Show the insert on every 10th successful duck under a reindeer. */
 export const REINDEER_POV_DUCK_EVERY = 10;
-/** Slow-motion insert duration in seconds. */
-export const REINDEER_POV_DURATION_SEC = 4.5;
+/** Insert duration in seconds (whole pan, uniformly fast). */
+export const REINDEER_POV_DURATION_SEC = 1.5;
 /** The reindeer's puzzled voice (sound only, never drawn as text). */
 export const REINDEER_POV_CAPTION = 'ыэЭ???';
 /** Total background scroll distance (px at 800px design width) per insert. */
 export const REINDEER_POV_SCROLL_DISTANCE = 300;
-/** The static POV picture is 3x wider than the frame (2400x600 vs 800x600). */
-export const REINDEER_POV_IMAGE_WIDTH_FACTOR = 3;
+/** The static POV picture is 2x wider than the frame (1600x600 vs 800x600). */
+export const REINDEER_POV_IMAGE_WIDTH_FACTOR = 2;
 
 /** True when the duck count hits every tenth reindeer duck. */
 export function shouldShowReindeerPov(duckCount: number): boolean {
@@ -109,19 +112,28 @@ export function reindeerPovScrollOffset(
 }
 
 /**
+ * Time->pan warp: uniform constant speed over the whole insert (1:1 with
+ * clamped time progress — no acceleration or slow-downs).
+ */
+export function reindeerPovPanProgress(progressRaw: number): number {
+  const valid = Number.isFinite(progressRaw) ? progressRaw : 0;
+  return clamp01(valid);
+}
+
+/**
  * Horizontal x of the wide static POV picture inside the frame. The picture
- * is REINDEER_POV_IMAGE_WIDTH_FACTOR (3x) wider than the frame, so it can be
+ * is REINDEER_POV_IMAGE_WIDTH_FACTOR (2x) wider than the frame, so it can be
  * dragged across the whole frame: normal reindeer (direction 1) pans the
- * picture left -> right, mirrored (direction -1) right -> left. Linear in
- * progress, x only — pure translational pan, picture always covers the frame.
+ * picture left -> right, mirrored (direction -1) right -> left. Speed follows
+ * reindeerPovPanProgress; x only — pure translational pan, picture always
+ * covers the frame.
  */
 export function reindeerPovImageOffset(
   progressRaw: number,
   direction: 1 | -1,
   frameWidth: number,
 ): number {
-  const valid = Number.isFinite(progressRaw) ? progressRaw : 0;
-  const t = clamp01(valid);
+  const t = reindeerPovPanProgress(progressRaw);
   const width = Number.isFinite(frameWidth) ? Math.max(0, frameWidth) : 0;
   const travel = width * (REINDEER_POV_IMAGE_WIDTH_FACTOR - 1);
   if (travel === 0) return 0;
@@ -223,7 +235,7 @@ export function reindeerPovPose(progressRaw: number, mirrored = false): Reindeer
 
 /** URL of the editable static POV picture (bundled as an asset by Vite). */
 export const REINDEER_POV_IMAGE_URL = new URL(
-  '../reindeer-pov-center-modified.svg',
+  '../reindeer-pov-duck.svg',
   import.meta.url,
 ).href;
 

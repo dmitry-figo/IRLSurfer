@@ -13,6 +13,7 @@ import {
   reindeerPovPose,
   reindeerPovScrollOffset,
   reindeerPovImageOffset,
+  reindeerPovPanProgress,
   parseReindeerDucks,
   loadReindeerDucks,
   saveReindeerDucks,
@@ -42,7 +43,7 @@ describe('Reindeer duck POV cutscene — pure logic', () => {
   });
 
   it('passes leg, then face, then leg across the screen in slow motion', () => {
-    expect(REINDEER_POV_DURATION_SEC).toBeGreaterThanOrEqual(3);
+    expect(REINDEER_POV_DURATION_SEC).toBe(1.5);
     expect(REINDEER_POV_CAPTION).toBe('ыэЭ???');
 
     // A normal reindeer sweeps left -> right: leg, upside-down face, leg.
@@ -136,22 +137,43 @@ describe('Reindeer duck POV cutscene — pure logic', () => {
     expect(b.headX - a.headX).toBeCloseTo(c.headX - b.headX, 2);
   });
 
-  it('drags the static 3x-wide picture linearly across the frame', () => {
-    expect(REINDEER_POV_IMAGE_WIDTH_FACTOR).toBe(3);
+  it('drags the static 2x-wide picture uniformly across the frame in 1.5s', () => {
+    expect(REINDEER_POV_DURATION_SEC).toBe(1.5);
+    expect(REINDEER_POV_IMAGE_WIDTH_FACTOR).toBe(2);
     const w = 800;
+
+    // Equal time steps give equal pan progress: constant speed, no slow-downs.
+    expect(reindeerPovPanProgress(0)).toBe(0);
+    expect(reindeerPovPanProgress(0.25)).toBeCloseTo(0.25, 5);
+    expect(reindeerPovPanProgress(0.5)).toBeCloseTo(0.5, 5);
+    expect(reindeerPovPanProgress(0.75)).toBeCloseTo(0.75, 5);
+    expect(reindeerPovPanProgress(1)).toBeCloseTo(1, 5);
+    for (const p of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+      const before = (reindeerPovPanProgress(p) - reindeerPovPanProgress(p - 0.001)) / 0.001;
+      const after = (reindeerPovPanProgress(p + 0.001) - reindeerPovPanProgress(p)) / 0.001;
+      expect(before).toBeCloseTo(1, 3);
+      expect(after).toBeCloseTo(1, 3);
+    }
+
+    // Equal progress steps give equal x shifts (uniform picture drag).
+    const step = 0.25;
+    const dxStart = Math.abs(reindeerPovImageOffset(step, 1, w) - reindeerPovImageOffset(0, 1, w));
+    const dxMid = Math.abs(
+      reindeerPovImageOffset(0.5 + step / 2, 1, w) - reindeerPovImageOffset(0.5 - step / 2, 1, w),
+    );
+    const dxEnd = Math.abs(reindeerPovImageOffset(1, 1, w) - reindeerPovImageOffset(1 - step, 1, w));
+    expect(dxStart).toBeCloseTo(200, 5);
+    expect(dxMid).toBeCloseTo(dxStart, 5);
+    expect(dxEnd).toBeCloseTo(dxStart, 5);
+
     // Normal reindeer: picture pans left -> right (reindeer enters from the left).
-    expect(reindeerPovImageOffset(0, 1, w)).toBe(-1600);
-    expect(reindeerPovImageOffset(0.5, 1, w)).toBe(-800);
+    expect(reindeerPovImageOffset(0, 1, w)).toBe(-800);
+    expect(reindeerPovImageOffset(0.5, 1, w)).toBe(-400);
     expect(reindeerPovImageOffset(1, 1, w)).toBe(0);
     // Mirrored reindeer: picture pans right -> left.
     expect(reindeerPovImageOffset(0, -1, w)).toBe(0);
-    expect(reindeerPovImageOffset(0.5, -1, w)).toBe(-800);
-    expect(reindeerPovImageOffset(1, -1, w)).toBe(-1600);
-    // Linear pan: equal progress steps give equal x shifts.
-    expect(reindeerPovImageOffset(0.25, 1, w) - reindeerPovImageOffset(0, 1, w)).toBeCloseTo(
-      reindeerPovImageOffset(0.5, 1, w) - reindeerPovImageOffset(0.25, 1, w),
-      5,
-    );
+    expect(reindeerPovImageOffset(0.5, -1, w)).toBe(-400);
+    expect(reindeerPovImageOffset(1, -1, w)).toBe(-800);
     // Picture always covers the whole frame during the pan.
     for (const dir of [1, -1] as const) {
       for (const t of [0, 0.1, 0.33, 0.5, 0.77, 1]) {
@@ -166,7 +188,7 @@ describe('Reindeer duck POV cutscene — pure logic', () => {
       expect(centre).toBeCloseTo(w / 2, 5);
     }
     // Clamped, never NaN.
-    expect(reindeerPovImageOffset(Number.NaN, 1, w)).toBe(-1600);
+    expect(reindeerPovImageOffset(Number.NaN, 1, w)).toBe(-800);
     expect(reindeerPovImageOffset(5, 1, w)).toBe(0);
   });
 });
@@ -421,9 +443,9 @@ describe('Reindeer duck POV cutscene — game state', () => {
     // Caption is sound only: nothing is drawn as text on screen.
     expect(povSrc).not.toContain('drawPovCaption');
     expect(povSrc).not.toContain('fillText');
-    // The insert just pans the static 3x-wide SVG picture across the frame.
+    // The insert just pans the static 2x-wide SVG picture across the frame.
     expect(povSrc).toContain('drawImage');
-    expect(povSrc).toContain('reindeer-pov-center-modified.svg');
+    expect(povSrc).toContain('reindeer-pov-duck.svg');
     expect(povSrc).toContain('reindeerPovImageOffset');
     expect(povSrc).toContain('REINDEER_POV_IMAGE_WIDTH_FACTOR');
     expect(povSrc).not.toContain('drawGiantFir');
