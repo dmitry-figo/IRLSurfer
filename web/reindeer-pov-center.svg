@@ -1,0 +1,287 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  IRL Surfer — центральный кадр анимационной вставки «POV под оленем»
+  (Новогодний скин, каждый 10-й нырок под оленем).
+
+  Холст: 800x600 (viewBox 0 0 800 600), пропорции как у канваса игры.
+  Намерение: этот файл можно свободно править вручную и вернуть для применения
+  в игре (src/reindeerPov.ts). Группы названы по слоям, цвета/координаты —
+  «плоские», без внешних зависимостей и шрифтов (текст — системный sans-serif).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a1226"/>
+      <stop offset="0.55" stop-color="#1c2f55"/>
+      <stop offset="1" stop-color="#4a6c9c"/>
+    </linearGradient>
+    <linearGradient id="track" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bed7f5" stop-opacity="0"/>
+      <stop offset="1" stop-color="#e2f0ff" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="belly-fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a2d18"/>
+      <stop offset="0.55" stop-color="#6d4424"/>
+      <stop offset="1" stop-color="#93643a"/>
+    </linearGradient>
+    <linearGradient id="leg-fur" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3f2513"/>
+      <stop offset="0.5" stop-color="#7c4f2b"/>
+      <stop offset="1" stop-color="#4e3019"/>
+    </linearGradient>
+    <radialGradient id="vignette" cx="0.5" cy="0.5" r="0.78">
+      <stop offset="0.35" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#020610" stop-opacity="0.5"/>
+    </radialGradient>
+  </defs>
+
+  <!-- ============================================================ -->
+  <!-- 1. Ночное небо, звёзды, снежные полосы, склон трассы         -->
+  <!-- ============================================================ -->
+  <g id="background">
+    <rect width="800" height="600" fill="url(#sky)"/>
+
+    <!-- звёзды -->
+    <g id="stars" fill="#e2eeff">
+      <circle cx="54" cy="44" r="2.0" opacity="0.7"/>
+      <circle cx="136" cy="82" r="1.6" opacity="0.5"/>
+      <circle cx="212" cy="36" r="1.3" opacity="0.6"/>
+      <circle cx="298" cy="70" r="2.2" opacity="0.8"/>
+      <circle cx="366" cy="28" r="1.5" opacity="0.5"/>
+      <circle cx="448" cy="58" r="1.9" opacity="0.7"/>
+      <circle cx="530" cy="34" r="1.4" opacity="0.6"/>
+      <circle cx="604" cy="86" r="2.1" opacity="0.8"/>
+      <circle cx="676" cy="40" r="1.6" opacity="0.5"/>
+      <circle cx="742" cy="74" r="1.9" opacity="0.7"/>
+      <circle cx="92" cy="150" r="1.5" opacity="0.5"/>
+      <circle cx="182" cy="198" r="1.9" opacity="0.6"/>
+      <circle cx="258" cy="142" r="1.4" opacity="0.5"/>
+      <circle cx="622" cy="156" r="1.8" opacity="0.6"/>
+      <circle cx="708" cy="208" r="1.5" opacity="0.5"/>
+      <circle cx="764" cy="138" r="1.7" opacity="0.6"/>
+      <circle cx="48" cy="268" r="1.4" opacity="0.45"/>
+      <circle cx="736" cy="292" r="1.6" opacity="0.45"/>
+    </g>
+
+    <!-- скоростные штрихи (замедленное скольжение) -->
+    <g id="speed-streaks" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.5" fill="none">
+      <path d="M 36 60 L 54 130"/>
+      <path d="M 118 240 L 134 310"/>
+      <path d="M 208 380 L 222 450"/>
+      <path d="M 58 420 L 70 490"/>
+      <path d="M 746 120 L 730 190"/>
+      <path d="M 684 300 L 670 370"/>
+      <path d="M 758 440 L 746 510"/>
+      <path d="M 622 480 L 612 550"/>
+    </g>
+
+    <!-- снежный склон внизу -->
+    <rect x="0" y="432" width="800" height="168" fill="url(#track)"/>
+
+    <!-- снежинки -->
+    <g id="snowflakes" fill="#ffffff" fill-opacity="0.55">
+      <circle cx="88" cy="112" r="3"/>
+      <circle cx="164" cy="304" r="4"/>
+      <circle cx="242" cy="168" r="2.5"/>
+      <circle cx="318" cy="396" r="3.5"/>
+      <circle cx="470" cy="132" r="2.5"/>
+      <circle cx="548" cy="352" r="4"/>
+      <circle cx="630" cy="196" r="3"/>
+      <circle cx="712" cy="406" r="3.5"/>
+      <circle cx="46" cy="508" r="4"/>
+      <circle cx="756" cy="536" r="3"/>
+      <circle cx="382" cy="486" r="3"/>
+      <circle cx="590" cy="520" r="2.5"/>
+      <circle cx="212" cy="540" r="3.5"/>
+      <circle cx="666" cy="88" r="3"/>
+    </g>
+  </g>
+
+  <!-- ============================================================ -->
+  <!-- 2. Брюхо оленя, нависающее над камерой                       -->
+  <!-- ============================================================ -->
+  <g id="belly">
+    <ellipse cx="400" cy="6" rx="544" ry="126" fill="url(#belly-fur)"/>
+    <ellipse cx="400" cy="60" rx="336" ry="60" fill="#d6b286" fill-opacity="0.6"/>
+
+    <!-- косматые клочья шерсти по краю живота -->
+    <g id="belly-tufts">
+      <path d="M 64 116 Q 78 150 92 116 Z" fill="#5c381d"/>
+      <path d="M 130 126 Q 142 160 154 126 Z" fill="#7a4e2a"/>
+      <path d="M 196 136 Q 208 170 220 136 Z" fill="#5c381d"/>
+      <path d="M 262 144 Q 274 178 286 144 Z" fill="#7a4e2a"/>
+      <path d="M 328 150 Q 340 184 352 150 Z" fill="#5c381d"/>
+      <path d="M 394 152 Q 406 186 418 152 Z" fill="#7a4e2a"/>
+      <path d="M 460 150 Q 472 184 484 150 Z" fill="#5c381d"/>
+      <path d="M 526 144 Q 538 178 550 144 Z" fill="#7a4e2a"/>
+      <path d="M 592 136 Q 604 170 616 136 Z" fill="#5c381d"/>
+      <path d="M 658 126 Q 670 160 682 126 Z" fill="#7a4e2a"/>
+      <path d="M 724 116 Q 738 150 752 116 Z" fill="#5c381d"/>
+    </g>
+  </g>
+
+  <!-- ============================================================ -->
+  <!-- 3. Передние ноги по краям кадра (крупный план)               -->
+  <!-- ============================================================ -->
+  <g id="leg-left">
+    <path d="M 108 -48 Q 114 270 124 438 L 176 438 Q 186 270 192 -48 Z" fill="url(#leg-fur)"/>
+    <g fill="#5c381d">
+      <path d="M 122 120 Q 150 138 178 120 Q 150 146 122 120 Z"/>
+      <path d="M 122 198 Q 150 216 178 198 Q 150 224 122 198 Z"/>
+      <path d="M 124 276 Q 150 294 176 276 Q 150 302 124 276 Z"/>
+    </g>
+    <ellipse cx="150" cy="504" rx="42" ry="32" fill="#2b1a11"/>
+    <ellipse cx="150" cy="514" rx="35" ry="17" fill="#1a0f09"/>
+    <path d="M 150 486 L 150 531" stroke="#4b2f1f" stroke-width="5" fill="none"/>
+    <!-- снежные брызги -->
+    <g fill="#f1f8ff" fill-opacity="0.72">
+      <circle cx="118" cy="534" r="4"/>
+      <circle cx="186" cy="528" r="5"/>
+      <circle cx="132" cy="546" r="3"/>
+      <circle cx="172" cy="548" r="6"/>
+    </g>
+  </g>
+
+  <g id="leg-right">
+    <path d="M 608 -48 Q 614 270 624 438 L 676 438 Q 686 270 692 -48 Z" fill="url(#leg-fur)"/>
+    <g fill="#5c381d">
+      <path d="M 622 120 Q 650 138 678 120 Q 650 146 622 120 Z"/>
+      <path d="M 622 198 Q 650 216 678 198 Q 650 224 622 198 Z"/>
+      <path d="M 624 276 Q 650 294 676 276 Q 650 302 624 276 Z"/>
+    </g>
+    <ellipse cx="650" cy="504" rx="42" ry="32" fill="#2b1a11"/>
+    <ellipse cx="650" cy="514" rx="35" ry="17" fill="#1a0f09"/>
+    <path d="M 650 486 L 650 531" stroke="#4b2f1f" stroke-width="5" fill="none"/>
+    <g fill="#f1f8ff" fill-opacity="0.72">
+      <circle cx="618" cy="534" r="4"/>
+      <circle cx="686" cy="528" r="5"/>
+      <circle cx="632" cy="546" r="3"/>
+      <circle cx="672" cy="548" r="6"/>
+    </g>
+  </g>
+
+  <!-- ============================================================ -->
+  <!-- 4. Перевёрнутая удивлённая морда оленя с рогами              -->
+  <!--    (голова повёрнута на 180°: рога свисают вниз между ног)    -->
+  <!-- ============================================================ -->
+  <g id="reindeer-head">
+    <!-- уши (по бокам, слегка опущены вниз из-за переворота) -->
+    <g id="ears">
+      <g transform="translate(350 158) rotate(-28)">
+        <ellipse cx="0" cy="0" rx="26" ry="13" fill="#7c4f2b"/>
+        <ellipse cx="0" cy="0" rx="16" ry="7" fill="#c98f86"/>
+      </g>
+      <g transform="translate(450 158) rotate(28)">
+        <ellipse cx="0" cy="0" rx="26" ry="13" fill="#7c4f2b"/>
+        <ellipse cx="0" cy="0" rx="16" ry="7" fill="#c98f86"/>
+      </g>
+    </g>
+
+    <!-- ветвистые рога, свисающие вниз -->
+    <g id="antlers" stroke="#d8c39a" fill="none" stroke-linecap="round">
+      <!-- левый рог (экранный) -->
+      <path d="M 384 224 Q 354 264 370 310" stroke-width="12"/>
+      <path d="M 362 258 Q 332 252 326 276" stroke-width="8"/>
+      <path d="M 366 282 Q 338 290 344 314" stroke-width="8"/>
+      <path d="M 372 302 Q 388 326 378 346" stroke-width="8"/>
+      <!-- правый рог (экранный) -->
+      <path d="M 416 224 Q 446 264 430 310" stroke-width="12"/>
+      <path d="M 438 258 Q 468 252 474 276" stroke-width="8"/>
+      <path d="M 434 282 Q 462 290 456 314" stroke-width="8"/>
+      <path d="M 428 302 Q 412 326 422 346" stroke-width="8"/>
+      <!-- светлые кончики -->
+      <g fill="#e7d6b4" stroke="none">
+        <circle cx="370" cy="310" r="6.5"/>
+        <circle cx="326" cy="276" r="5.5"/>
+        <circle cx="344" cy="314" r="5.5"/>
+        <circle cx="378" cy="346" r="5"/>
+        <circle cx="430" cy="310" r="6.5"/>
+        <circle cx="474" cy="276" r="5.5"/>
+        <circle cx="456" cy="314" r="5.5"/>
+        <circle cx="422" cy="346" r="5"/>
+      </g>
+    </g>
+
+    <!-- голова -->
+    <g id="head-base">
+      <ellipse cx="400" cy="190" rx="57" ry="63" fill="#7a4d29"/>
+      <ellipse cx="382" cy="182" rx="28" ry="30" fill="#8d5c33" transform="rotate(-18 382 182)"/>
+    </g>
+
+    <!-- вытянутая морда (после переворота — сверху) -->
+    <g id="muzzle">
+      <ellipse cx="400" cy="184" rx="35" ry="45" fill="#c69a6b"/>
+      <ellipse cx="400" cy="194" rx="24" ry="26" fill="#e2bf94"/>
+      <!-- раздутые ноздри -->
+      <circle cx="412" cy="194" r="5.5" fill="#3b2416"/>
+      <circle cx="388" cy="194" r="5.5" fill="#3b2416"/>
+    </g>
+
+    <!-- красный нос -->
+    <g id="nose">
+      <circle cx="400" cy="212" r="12" fill="#e05252"/>
+      <circle cx="396" cy="208" r="4" fill="#ffffff" fill-opacity="0.55"/>
+    </g>
+
+    <!-- удивлённый маленький рот «o» и язык (сверху из-за переворота) -->
+    <g id="mouth">
+      <ellipse cx="400" cy="140" rx="12" ry="16" fill="#5a2a22"/>
+      <ellipse cx="400" cy="134" rx="7" ry="5" fill="#f472b6"/>
+    </g>
+
+    <!-- большие круглые удивлённые глаза -->
+    <g id="eyes">
+      <g id="eye-left">
+        <ellipse cx="375" cy="220" rx="19" ry="19" fill="#ffffff" stroke="#3b2416" stroke-width="3"/>
+        <circle cx="378" cy="224" r="7.5" fill="#1f2937"/>
+        <circle cx="375" cy="221" r="2.6" fill="#ffffff"/>
+      </g>
+      <g id="eye-right">
+        <ellipse cx="425" cy="220" rx="19" ry="19" fill="#ffffff" stroke="#3b2416" stroke-width="3"/>
+        <circle cx="422" cy="224" r="7.5" fill="#1f2937"/>
+        <circle cx="419" cy="221" r="2.6" fill="#ffffff"/>
+      </g>
+    </g>
+
+    <!-- приподнятые недоумевающие брови -->
+    <g id="eyebrows" stroke="#3b2416" stroke-width="5" stroke-linecap="round" fill="none">
+      <path d="M 362 244 Q 375 258 389 246"/>
+      <path d="M 412 252 Q 426 246 439 240"/>
+    </g>
+  </g>
+
+  <!-- ============================================================ -->
+  <!-- 5. Комиксная подпись «ыэЭ???»                                -->
+  <!-- ============================================================ -->
+  <g id="caption" transform="translate(400 96) rotate(-8)">
+    <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-weight="900" text-anchor="middle">
+      <text x="0" y="0" font-size="54" stroke="#1e1b4b" stroke-width="13" stroke-linejoin="round" fill="none">ыэЭ???</text>
+      <text x="0" y="0" font-size="54" stroke="#fef08a" stroke-width="6" stroke-linejoin="round" fill="none">ыэЭ???</text>
+      <text x="0" y="0" font-size="54" fill="#fffbeb">ыэЭ???</text>
+      <!-- вопросики вокруг -->
+      <g font-size="30">
+        <text x="66" y="-44" stroke="#1e1b4b" stroke-width="9" stroke-linejoin="round" fill="none">?</text>
+        <text x="66" y="-44" fill="#fffbeb">?</text>
+        <text x="96" y="-60" stroke="#1e1b4b" stroke-width="9" stroke-linejoin="round" fill="none">?</text>
+        <text x="96" y="-60" fill="#fffbeb">?</text>
+        <text x="126" y="-76" stroke="#1e1b4b" stroke-width="9" stroke-linejoin="round" fill="none">?</text>
+        <text x="126" y="-76" fill="#fffbeb">?</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ============================================================ -->
+  <!-- 6. Кинематографические полосы letterbox                      -->
+  <!-- ============================================================ -->
+  <g id="letterbox">
+    <rect x="0" y="0" width="800" height="27" fill="#040812" fill-opacity="0.92"/>
+    <rect x="0" y="573" width="800" height="27" fill="#040812" fill-opacity="0.92"/>
+    <rect x="0" y="27" width="800" height="1" fill="#ffffff" fill-opacity="0.18"/>
+    <rect x="0" y="572" width="800" height="1" fill="#ffffff" fill-opacity="0.18"/>
+  </g>
+
+  <!-- ============================================================ -->
+  <!-- 7. Виньетка                                                  -->
+  <!-- ============================================================ -->
+  <rect id="vignette" width="800" height="600" fill="url(#vignette)"/>
+</svg>

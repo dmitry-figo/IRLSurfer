@@ -26,6 +26,13 @@ import { drawSurferHead } from './surferLook';
 import { OBSTACLE_SIGN_KEYS, drawObstacleSign, type ObstacleSignKind } from './obstacleSigns';
 import { levelForCoins, planRowForCoins } from './difficulty';
 import {
+  REINDEER_POV_DURATION_SEC,
+  drawReindeerPovCutscene,
+  readReindeerDucks,
+  saveReindeerDucks,
+  shouldShowReindeerPov,
+} from './reindeerPov';
+import {
   ShopState,
   ShopEntrySource,
   isItemOwned,
@@ -161,6 +168,13 @@ export class GameState {
   celebrationLevel: number = 0;
   celebrationRemaining: number = 0;
 
+  // New Year slow-motion POV insert: every 10th duck under a reindeer pauses
+  // the run, shows the cutscene with the «ыэЭ???» voice, then auto-resumes.
+  reindeerDucks: number = 0;
+  reindeerPovRemaining: number = 0;
+  /** Art of the reindeer that triggered the insert was mirrored (sweeps right -> left). */
+  reindeerPovMirrored: boolean = false;
+
   // Player state
   targetLane: Lane = 0;
   currentLaneX: number = 0; // Continuous x for smooth lerp (-1 to 1)
@@ -207,6 +221,9 @@ export class GameState {
   private _coinTrailSpawned = false;
   private _coinTrails = new Map<number, { total: number; collected: number }>();
 
+  // Tracks the last pause state so releasing any pause re-reads the duck counter.
+  private _wasPaused = false;
+
   // Constants
   readonly JUMP_INITIAL_VELOCITY = 2.4;
   readonly GRAVITY = -6.5;
@@ -221,12 +238,31 @@ export class GameState {
     // The surfcoin wallet lives in storage and survives restarts/reloads.
     this.coins = loadWallet();
     this.level = levelForCoins(this.coins);
+    // The reindeer duck total is persistent: every 10th duck of the whole
+    // career (not just the current run) shows the POV insert.
+    this.syncReindeerDucks();
+  }
+
+  /**
+   * Re-reads the persistent reindeer duck counter from storage. Storage is the
+   * single source of truth: called on start, restart and whenever a pause is
+   * released, so a stale in-memory value never overwrites an external change.
+   */
+  syncReindeerDucks(): void {
+    const stored = readReindeerDucks();
+    if (stored !== null) this.reindeerDucks = stored;
   }
 
   /** Re-reads the wallet balance from storage (shop purchase / external change). */
   syncWallet(balance?: number): void {
     this.coins = balance === undefined ? loadWallet() : Math.max(0, Math.floor(balance));
     this.level = levelForCoins(this.coins);
+  }
+
+  /** 0..1 progress of the reindeer-duck POV insert (0 when inactive). */
+  get reindeerPovProgress(): number {
+    if (this.reindeerPovRemaining <= 0) return 0;
+    return Math.max(0, Math.min(1, 1 - this.reindeerPovRemaining / REINDEER_POV_DURATION_SEC));
   }
 
   setSpeedMultiplier(multiplier: number): void {
@@ -266,6 +302,10 @@ export class GameState {
     this.level = levelForCoins(this.coins);
     this.celebrationLevel = 0;
     this.celebrationRemaining = 0;
+    this.reindeerPovRemaining = 0;
+    this.reindeerPovMirrored = false;
+    this._wasPaused = false;
+    this.syncReindeerDucks();
     this.speed = 0.55;
     this.isGameOver = false;
     this.isPaused = false;
@@ -389,8 +429,14 @@ export class GameState {
     coinCollected: boolean;
     levelUp: number;
     celebrationEnded: boolean;
+    reindeerPovStarted: boolean;
+    reindeerPovEnded: boolean;
   } {
     const clampedDt = Math.max(0.0, Math.min(dt, 0.1));
+
+    // Releasing any pause re-reads the duck counter from storage.
+    if (this._wasPaused && !this.isPaused) this.syncReindeerDucks();
+    this._wasPaused = this.isPaused;
 
     // Update Particles (celebratory confetti & sea spray) even during game over / pause
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -422,12 +468,15 @@ export class GameState {
         this.celebrationLevel = 0;
         this.isPaused = false;
         this.screenShake = 0;
+        this.syncReindeerDucks();
         return {
           collision: false,
           shieldAbsorbed: false,
           coinCollected: false,
           levelUp: 0,
           celebrationEnded: true,
+          reindeerPovStarted: false,
+          reindeerPovEnded: false,
         };
       }
       this.screenShake = 0;
@@ -437,6 +486,39 @@ export class GameState {
         coinCollected: false,
         levelUp: 0,
         celebrationEnded: false,
+        reindeerPovStarted: false,
+        reindeerPovEnded: false,
+      };
+    }
+
+    // New Year POV insert: slow-motion reindeer cutscene freezes the run and
+    // resumes by itself once the insert is over.
+    if (this.reindeerPovRemaining > 0) {
+      this.reindeerPovRemaining = Math.max(0, this.reindeerPovRemaining - clampedDt);
+      if (this.reindeerPovRemaining <= 0) {
+        this.reindeerPovRemaining = 0;
+        this.isPaused = false;
+        this.screenShake = 0;
+        this.syncReindeerDucks();
+        return {
+          collision: false,
+          shieldAbsorbed: false,
+          coinCollected: false,
+          levelUp: 0,
+          celebrationEnded: false,
+          reindeerPovStarted: false,
+          reindeerPovEnded: true,
+        };
+      }
+      this.screenShake = 0;
+      return {
+        collision: false,
+        shieldAbsorbed: false,
+        coinCollected: false,
+        levelUp: 0,
+        celebrationEnded: false,
+        reindeerPovStarted: false,
+        reindeerPovEnded: false,
       };
     }
 
@@ -461,6 +543,8 @@ export class GameState {
         coinCollected: false,
         levelUp: 0,
         celebrationEnded: false,
+        reindeerPovStarted: false,
+        reindeerPovEnded: false,
       };
     }
 
@@ -526,6 +610,7 @@ export class GameState {
     let clearedBonus = 0;
     let clearedMessageKey: string | null = null;
     let clearedMessageColor = '#ffffff';
+    let reindeerPovStarted = false;
 
     for (let i = this.obstacles.length - 1; i >= 0; i--) {
       const obs = this.obstacles[i];
@@ -595,6 +680,27 @@ export class GameState {
             }
           } else if (obs.type === ObstacleType.HIGH_BEAM && inLane) {
             this.ducksPerformed++;
+            // New Year: the high beam is a reindeer across the track. Every
+            // tenth duck under its belly triggers the slow-motion POV insert.
+            if (this.skin === 'newyear') {
+              // Read-modify-write: storage stays the source of truth, with the
+              // in-memory counter as fallback when storage is unavailable.
+              const stored = readReindeerDucks();
+              const nextDucks = (stored === null ? this.reindeerDucks : stored) + 1;
+              if (shouldShowReindeerPov(nextDucks)) {
+                // Cycle limit reached: reset the counter in memory AND storage
+                // so the next 10 ducks start a fresh cycle.
+                this.reindeerDucks = 0;
+                saveReindeerDucks(0);
+                this.reindeerPovRemaining = REINDEER_POV_DURATION_SEC;
+                this.reindeerPovMirrored = obs.mirrored === true;
+                this.isPaused = true;
+                reindeerPovStarted = true;
+              } else {
+                this.reindeerDucks = nextDucks;
+                saveReindeerDucks(nextDucks);
+              }
+            }
             clearedBonus += 30 * multiplier;
             if (clearedMessageKey === null) {
               clearedMessageKey = 'float.perfectTuck';
@@ -682,7 +788,15 @@ export class GameState {
       }
     }
 
-    return { collision, shieldAbsorbed, coinCollected, levelUp, celebrationEnded: false };
+    return {
+      collision,
+      shieldAbsorbed,
+      coinCollected,
+      levelUp,
+      celebrationEnded: false,
+      reindeerPovStarted,
+      reindeerPovEnded: false,
+    };
   }
 
   private _coinTrailState(coin: Coin): { total: number; collected: number } {
@@ -1250,6 +1364,74 @@ export class SoundEffects {
     whistle(start + 0.48, 2100, 1450, 0.34, 0.1);
   }
 
+  /** Reindeer's puzzled voice «ыэЭ???»: nasal glide rising into a question. */
+  playReindeerPovVoice(): void {
+    if (!this.enabled) return;
+    try {
+      this.initCtx();
+      if (!this.ctx) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+
+      // «ыэЭ» — vowels sliding up with cartoon nasal formants (two bandpasses).
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(118, now);
+      osc.frequency.setValueAtTime(126, now + 0.28);
+      osc.frequency.linearRampToValueAtTime(196, now + 0.62);
+      osc.frequency.exponentialRampToValueAtTime(392, now + 1.05);
+      const f1 = ctx.createBiquadFilter();
+      f1.type = 'bandpass';
+      f1.Q.setValueAtTime(3.5, now);
+      f1.frequency.setValueAtTime(320, now);
+      f1.frequency.linearRampToValueAtTime(520, now + 0.62);
+      f1.frequency.linearRampToValueAtTime(820, now + 1.05);
+      const f2 = ctx.createBiquadFilter();
+      f2.type = 'bandpass';
+      f2.Q.setValueAtTime(5, now);
+      f2.frequency.setValueAtTime(1150, now);
+      f2.frequency.linearRampToValueAtTime(1900, now + 1.05);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.34, now + 0.06);
+      gain.gain.setValueAtTime(0.3, now + 0.95);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.12);
+      osc.connect(f1);
+      osc.connect(f2);
+      f1.connect(gain);
+      f2.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 1.15);
+
+      // Goofy second voice a hair lower under the main yelp.
+      this.playTone(ctx, 'triangle', 96, now + 0.02, 1.0, 0.16);
+
+      // «???» — three rising questioning blips.
+      [0, 1, 2].forEach((i) => {
+        const t = now + 1.28 + i * 0.2;
+        const freq = 420 + i * 120;
+        const q = ctx.createOscillator();
+        const qg = ctx.createGain();
+        q.type = 'sine';
+        q.frequency.setValueAtTime(freq, t);
+        q.frequency.exponentialRampToValueAtTime(freq * 1.45, t + 0.16);
+        qg.gain.setValueAtTime(0.0001, t);
+        qg.gain.linearRampToValueAtTime(0.16, t + 0.02);
+        qg.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+        q.connect(qg);
+        qg.connect(ctx.destination);
+        q.start(t);
+        q.stop(t + 0.2);
+      });
+
+      // Slow-motion airy whoosh underneath the voice.
+      this.playFilteredNoise(ctx, now, 2.6, 0.07, 700, 0.5);
+    } catch {
+      // Suppress audio error
+    }
+  }
+
   /** Level-up insert: victorious fanfare, fireworks, stormy applause, whistle. */
   playLevelUpCelebration(): void {
     if (!this.enabled) return;
@@ -1314,6 +1496,10 @@ export class RunnerGame {
   onLevelUp?: (level: number) => void;
   /** Called when the level-up insert is over and the run auto-resumes. */
   onCelebrationEnd?: () => void;
+  /** Called when the New Year reindeer-duck POV insert starts. */
+  onReindeerPovStart?: () => void;
+  /** Called when the reindeer-duck POV insert is over and the run resumes. */
+  onReindeerPovEnd?: () => void;
 
   speedMultiplier: number = 1.0;
 
@@ -1329,6 +1515,11 @@ export class RunnerGame {
   /** True while the level-up congratulation insert is on screen. */
   get isCelebrating(): boolean {
     return this.state.celebrationRemaining > 0;
+  }
+
+  /** True while the New Year reindeer-duck POV insert is on screen. */
+  get isReindeerPov(): boolean {
+    return this.state.reindeerPovRemaining > 0;
   }
 
   setSkinMenuOpen(open: boolean): void {
@@ -1592,6 +1783,13 @@ export class RunnerGame {
     }
     if (outcome.celebrationEnded) {
       this.onCelebrationEnd?.();
+    }
+    if (outcome.reindeerPovStarted) {
+      this.sounds.playReindeerPovVoice();
+      this.onReindeerPovStart?.();
+    }
+    if (outcome.reindeerPovEnded) {
+      this.onReindeerPovEnd?.();
     }
     if (outcome.collision) {
       this.sounds.playGameOver();
@@ -1935,6 +2133,17 @@ export class RunnerGame {
       this._skinMenuOpen,
       (skin) => this.isSkinOwned(skin),
     );
+
+    // 11. New Year slow-motion POV insert (every 10th duck under a reindeer)
+    if (this.state.reindeerPovRemaining > 0) {
+      drawReindeerPovCutscene(
+        ctx,
+        w,
+        h,
+        this.state.reindeerPovProgress,
+        this.state.reindeerPovMirrored,
+      );
+    }
 
     ctx.restore();
   }

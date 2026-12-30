@@ -1,0 +1,1619 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+  IRL Surfer — центральный кадр анимационной вставки «POV под оленем»
+  (Новогодний скин, каждый 10-й нырок под оленем).
+
+  Холст: 800x600 (viewBox 0 0 800 600), пропорции как у канваса игры.
+  Намерение: этот файл можно свободно править вручную и вернуть для применения
+  в игре (src/reindeerPov.ts). Группы названы по слоям, цвета/координаты —
+  «плоские», без внешних зависимостей и шрифтов (текст — системный sans-serif).
+-->
+
+<svg
+   viewBox="0 0 2400 600"
+   width="2400"
+   height="600"
+   version="1.1"
+   id="svg118"
+   sodipodi:docname="reindeer-pov-center-modified.svg"
+   inkscape:version="1.4.2 (f4327f4, 2025-05-13)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview118"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     showgrid="false"
+     inkscape:zoom="0.32625"
+     inkscape:cx="1386.9732"
+     inkscape:cy="167.04981"
+     inkscape:window-width="1920"
+     inkscape:window-height="1001"
+     inkscape:window-x="-9"
+     inkscape:window-y="-9"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="background" />
+  <defs
+     id="defs13">
+    <linearGradient
+       id="snow-field"
+       x1="0"
+       y1="0"
+       x2="0"
+       y2="692.82031"
+       gradientTransform="matrix(1.1328311,0,0,0.83787123,832.26082,-14.705867)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0"
+         stop-color="#eaf3fc"
+         id="stop-snow-1" />
+      <stop
+         offset="0.55"
+         stop-color="#f4f9ff"
+         id="stop-snow-2" />
+      <stop
+         offset="1"
+         stop-color="#d6e6f6"
+         id="stop-snow-3" />
+    </linearGradient>
+    <linearGradient
+       id="belly-fur"
+       x1="-69.302406"
+       y1="-249.342"
+       x2="-69.302406"
+       y2="274.27618"
+       gradientTransform="scale(2.0778499,0.48126671)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0"
+         stop-color="#4a2d18"
+         id="stop6" />
+      <stop
+         offset="0.55"
+         stop-color="#6d4424"
+         id="stop7" />
+      <stop
+         offset="1"
+         stop-color="#93643a"
+         id="stop8" />
+    </linearGradient>
+    <linearGradient
+       id="leg-fur"
+       x1="0"
+       y1="0"
+       x2="1"
+       y2="0">
+      <stop
+         offset="0"
+         stop-color="#3f2513"
+         id="stop9" />
+      <stop
+         offset="0.5"
+         stop-color="#7c4f2b"
+         id="stop10" />
+      <stop
+         offset="1"
+         stop-color="#4e3019"
+         id="stop11" />
+    </linearGradient>
+    <radialGradient
+       id="vignette"
+       cx="346.41016"
+       cy="346.41016"
+       r="540.39984"
+       gradientTransform="matrix(3.4714781,0,0,0.83787123,-5.5124949,-14.705867)"
+       fx="346.41016"
+       fy="346.41016"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0.35"
+         stop-color="#000000"
+         stop-opacity="0"
+         id="stop12" />
+      <stop
+         offset="1"
+         stop-color="#020610"
+         stop-opacity="0.5"
+         id="stop13" />
+    </radialGradient>
+    <linearGradient
+       inkscape:collect="always"
+       xlink:href="#leg-fur"
+       id="linearGradient13"
+       x1="259.77792"
+       y1="-19.955505"
+       x2="461.82742"
+       y2="-19.955505"
+       gradientTransform="scale(0.41573971,2.4053512)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       inkscape:collect="always"
+       xlink:href="#leg-fur"
+       id="linearGradient14"
+       x1="1462.4535"
+       y1="-19.955505"
+       x2="1664.5031"
+       y2="-19.955505"
+       gradientTransform="scale(0.41573971,2.4053512)"
+       gradientUnits="userSpaceOnUse" />
+  </defs>
+  <!-- ============================================================ -->
+  <!-- 1. Фон: ТОЛЬКО снег и пара огромных заснеженных ёлок обочины -->
+  <!--    (ёлки настолько близко и крупно, что не влезают в кадр)    -->
+  <!-- ============================================================ -->
+  <g
+     id="background">
+    <!-- сплошной снег, без неба и горизонта -->
+    <rect
+       width="784.84845"
+       height="580.49426"
+       fill="#e3eef9"
+       id="rect13"
+       x="832.2608"
+       y="-14.705868"
+       style="stroke-width:0.974252" />
+    <rect
+       x="832.2608"
+       y="-14.705868"
+       width="784.84845"
+       height="580.49426"
+       fill="url(#snow-field)"
+       id="snow-field-rect"
+       style="fill:url(#snow-field);stroke-width:0.974252" />
+    <rect
+       id="rect118"
+       width="2405.1104"
+       height="580.49426"
+       fill="url(#vignette)"
+       x="-5.5125089"
+       y="-14.705868"
+       style="display:inline;fill:url(#vignette);stroke-width:1.70547" />
+    <!-- снежные наносы у подножий -->
+    <g
+       id="fir-left-1-2"
+       style="display:inline"
+       transform="matrix(0.64839309,0,0,0.61650879,651.54677,-14.628041)">
+      <rect
+         style="display:inline;fill:#3b2416;fill-opacity:1;stroke-width:9.41543"
+         id="rect119-8-5-7-1"
+         width="106.46444"
+         height="38.137589"
+         x="237.6834"
+         y="782.41577"
+         transform="translate(-370.62149,-8.6695)" />
+      <g
+         id="fir-left-1-2-9"
+         style="display:inline"
+         transform="matrix(0.93123878,0,-0.06349803,0.91443045,225.34463,142.20284)">
+        <rect
+           style="fill:#3b2416;fill-opacity:1;stroke-width:9.41543"
+           id="rect119-8-5-7-1-48"
+           width="106.46444"
+           height="38.137589"
+           x="237.6834"
+           y="782.41577"
+           transform="translate(-370.62149,-8.6695)" />
+        <path
+           d="M -70,-150 35.4,273 h -210.8 z"
+           fill="#143b2f"
+           id="tree-tier-0-1-6-8" />
+        <path
+           d="M -70,-150 -4.7,61.5 Q -40.6,19.2 -70,86.9 -99.4,19.2 -135.3,61.5 Z"
+           fill="#ffffff"
+           fill-opacity="0.92"
+           id="tree-snow-0-1-8-2" />
+        <path
+           d="M -70,-4.3 86.6,402.2 h -313.2 z"
+           fill="#1b4738"
+           id="tree-tier-1-5-5-4" />
+        <path
+           d="M -70,-4.3 27.1,199 Q -26.3,158.3 -70,223.4 -113.7,158.3 -167.1,199 Z"
+           fill="#ffffff"
+           fill-opacity="0.92"
+           id="tree-snow-1-2-7-5" />
+        <path
+           d="M -70,141.4 137.7,531.5 H -277.7 Z"
+           fill="#143b2f"
+           id="tree-tier-2-7-6-5" />
+        <path
+           d="M -70,141.4 58.8,336.5 Q -12.1,297.4 -70,359.9 -127.9,297.4 -198.8,336.5 Z"
+           fill="#ffffff"
+           fill-opacity="0.92"
+           id="tree-snow-2-6-1-1" />
+        <path
+           d="M -70,287.1 188.8,660.8 H -328.8 Z"
+           fill="#1b4738"
+           id="tree-tier-3-1-8-7" />
+        <path
+           d="M -70,287.1 90.5,473.9 Q 2.2,436.6 -70,496.3 -142.2,436.6 -230.5,473.9 Z"
+           fill="#ffffff"
+           fill-opacity="0.92"
+           id="tree-snow-3-4-9-11" />
+        <path
+           d="M -70,432.8 240,790 h -620 z"
+           fill="#12342a"
+           id="tree-tier-4-2-2-5" />
+        <path
+           d="M -70,432.8 122.2,611.4 Q 16.5,575.7 -70,632.8 -156.5,575.7 -262.2,611.4 Z"
+           fill="#ffffff"
+           fill-opacity="0.92"
+           id="tree-snow-4-3-7-2" />
+      </g>
+      <g
+         id="fir-left-1-2-9-6"
+         style="display:inline"
+         transform="matrix(0.87305621,0,0.14502916,0.92857468,-266.47931,158.88174)">
+        <rect
+           style="fill:#3b2416;fill-opacity:1;stroke-width:9.41543"
+           id="rect119-8-5-7-1-48-1"
+           width="106.46444"
+           height="38.137589"
+           x="237.6834"
+           y="782.41577"
+           transform="translate(-370.62149,-8.6695)" />
+        <path
+           d="M -70,-150 35.4,273 h -210.8 z"
+           fill="#143b2f"
+           id="tree-tier-0-1-6-8-4" />
+        <path
+           d="M -70,-150 -4.7,61.5 Q -40.6,19.2 -70,86.9 -99.4,19.2 -135.3,61.5 Z"
+           fill="#ffffff"
+           fill-opacity="0.92"
+           id="tree-snow-0-1-8-2-2" />
+        <path
+           d="M -70,-4.3 86.6,402.2 h -313.2 z"
+           fill="#1b4738"
+           id="tree-tier-1-5-5-4-3" />
+        <path
+           d="M -70,-4.3 27.1,199 Q -26.3,158.3 -70,223.4 -113.7,158.3 -167.1,199 Z"
+           fill="#ffffff"
+           fill-opacity="0.92"
+           id="tree-snow-1-2-7-5-2" />
+        <path
+           d="M -70,141.4 137.7,531.5 H -277.7 Z"
+           fill="#143b2f"
+           id="tree-tier-2-7-6-5-2" />
+        <path
+           d="M -70,141.4 58.8,336.5 Q -12.1,297.4 -70,359.9 -127.9,297.4 -198.8,336.5 Z"
+           fill="#ffffff"
+           fill-opacity="0.92"
+           id="tree-snow-2-6-1-1-1" />
+        <path
+           d="M -70,287.1 188.8,660.8 H -328.8 Z"
+           fill="#1b4738"
+           id="tree-tier-3-1-8-7-6" />
+        <path
+           d="M -70,287.1 90.5,473.9 Q 2.2,436.6 -70,496.3 -142.2,436.6 -230.5,473.9 Z"
+           fill="#ffffff"
+           fill-opacity="0.92"
+           id="tree-snow-3-4-9-11-8" />
+        <path
+           d="M -70,432.8 240,790 h -620 z"
+           fill="#12342a"
+           id="tree-tier-4-2-2-5-5" />
+        <path
+           d="M -70,432.8 122.2,611.4 Q 16.5,575.7 -70,632.8 -156.5,575.7 -262.2,611.4 Z"
+           fill="#ffffff"
+           fill-opacity="0.92"
+           id="tree-snow-4-3-7-2-7" />
+      </g>
+      <path
+         d="M -70,-150 35.4,273 h -210.8 z"
+         fill="#143b2f"
+         id="tree-tier-0-1-6" />
+      <path
+         d="M -70,-150 -4.7,61.5 Q -40.6,19.2 -70,86.9 -99.4,19.2 -135.3,61.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-0-1-8" />
+      <path
+         d="M -70,-4.3 86.6,402.2 h -313.2 z"
+         fill="#1b4738"
+         id="tree-tier-1-5-5" />
+      <path
+         d="M -70,-4.3 27.1,199 Q -26.3,158.3 -70,223.4 -113.7,158.3 -167.1,199 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-1-2-7" />
+      <path
+         d="M -70,141.4 137.7,531.5 H -277.7 Z"
+         fill="#143b2f"
+         id="tree-tier-2-7-6" />
+      <path
+         d="M -70,141.4 58.8,336.5 Q -12.1,297.4 -70,359.9 -127.9,297.4 -198.8,336.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-2-6-1" />
+      <path
+         d="M -70,287.1 188.8,660.8 H -328.8 Z"
+         fill="#1b4738"
+         id="tree-tier-3-1-8" />
+      <path
+         d="M -70,287.1 90.5,473.9 Q 2.2,436.6 -70,496.3 -142.2,436.6 -230.5,473.9 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-3-4-9" />
+      <path
+         d="M -70,432.8 240,790 h -620 z"
+         fill="#12342a"
+         id="tree-tier-4-2-2" />
+      <path
+         d="M -70,432.8 122.2,611.4 Q 16.5,575.7 -70,632.8 -156.5,575.7 -262.2,611.4 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-4-3-7" />
+    </g>
+    <g
+       id="fir-left-1-2-9-9"
+       style="display:inline"
+       transform="matrix(0.65991262,0,-7.8547073e-4,0.60164306,2066.2487,70.928045)">
+      <rect
+         style="fill:#3b2416;fill-opacity:1;stroke-width:9.41543"
+         id="rect119-8-5-7-1-48-2"
+         width="106.46444"
+         height="38.137589"
+         x="237.6834"
+         y="782.41577"
+         transform="translate(-370.62149,-8.6695)" />
+      <path
+         d="M -70,-150 35.4,273 h -210.8 z"
+         fill="#143b2f"
+         id="tree-tier-0-1-6-8-7" />
+      <path
+         d="M -70,-150 -4.7,61.5 Q -40.6,19.2 -70,86.9 -99.4,19.2 -135.3,61.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-0-1-8-2-9" />
+      <path
+         d="M -70,-4.3 86.6,402.2 h -313.2 z"
+         fill="#1b4738"
+         id="tree-tier-1-5-5-4-5" />
+      <path
+         d="M -70,-4.3 27.1,199 Q -26.3,158.3 -70,223.4 -113.7,158.3 -167.1,199 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-1-2-7-5-4" />
+      <path
+         d="M -70,141.4 137.7,531.5 H -277.7 Z"
+         fill="#143b2f"
+         id="tree-tier-2-7-6-5-3" />
+      <path
+         d="M -70,141.4 58.8,336.5 Q -12.1,297.4 -70,359.9 -127.9,297.4 -198.8,336.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-2-6-1-1-12" />
+      <path
+         d="M -70,287.1 188.8,660.8 H -328.8 Z"
+         fill="#1b4738"
+         id="tree-tier-3-1-8-7-3" />
+      <path
+         d="M -70,287.1 90.5,473.9 Q 2.2,436.6 -70,496.3 -142.2,436.6 -230.5,473.9 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-3-4-9-11-3" />
+      <path
+         d="M -70,432.8 240,790 h -620 z"
+         fill="#12342a"
+         id="tree-tier-4-2-2-5-4" />
+      <path
+         d="M -70,432.8 122.2,611.4 Q 16.5,575.7 -70,632.8 -156.5,575.7 -262.2,611.4 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-4-3-7-2-1" />
+    </g>
+    <g
+       id="fir-left-1-2-9-9-5"
+       style="display:inline"
+       transform="matrix(0.65991262,0,-7.8547073e-4,0.50285862,2393.1484,56.910705)">
+      <rect
+         style="fill:#3b2416;fill-opacity:1;stroke-width:9.41543"
+         id="rect119-8-5-7-1-48-2-0"
+         width="106.46444"
+         height="38.137589"
+         x="237.6834"
+         y="782.41577"
+         transform="translate(-370.62149,-8.6695)" />
+      <path
+         d="M -70,-150 35.4,273 h -210.8 z"
+         fill="#143b2f"
+         id="tree-tier-0-1-6-8-7-9" />
+      <path
+         d="M -70,-150 -4.7,61.5 Q -40.6,19.2 -70,86.9 -99.4,19.2 -135.3,61.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-0-1-8-2-9-0" />
+      <path
+         d="M -70,-4.3 86.6,402.2 h -313.2 z"
+         fill="#1b4738"
+         id="tree-tier-1-5-5-4-5-0" />
+      <path
+         d="M -70,-4.3 27.1,199 Q -26.3,158.3 -70,223.4 -113.7,158.3 -167.1,199 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-1-2-7-5-4-6" />
+      <path
+         d="M -70,141.4 137.7,531.5 H -277.7 Z"
+         fill="#143b2f"
+         id="tree-tier-2-7-6-5-3-1" />
+      <path
+         d="M -70,141.4 58.8,336.5 Q -12.1,297.4 -70,359.9 -127.9,297.4 -198.8,336.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-2-6-1-1-12-3" />
+      <path
+         d="M -70,287.1 188.8,660.8 H -328.8 Z"
+         fill="#1b4738"
+         id="tree-tier-3-1-8-7-3-8" />
+      <path
+         d="M -70,287.1 90.5,473.9 Q 2.2,436.6 -70,496.3 -142.2,436.6 -230.5,473.9 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-3-4-9-11-3-9" />
+      <path
+         d="M -70,432.8 240,790 h -620 z"
+         fill="#12342a"
+         id="tree-tier-4-2-2-5-4-3" />
+      <path
+         d="M -70,432.8 122.2,611.4 Q 16.5,575.7 -70,632.8 -156.5,575.7 -262.2,611.4 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-4-3-7-2-1-4" />
+    </g>
+    <g
+       id="fir-left-1-2-9-9-5-2"
+       style="display:inline"
+       transform="matrix(0.65991262,0,-7.8547073e-4,0.50285862,1334.1344,94.382816)">
+      <rect
+         style="fill:#3b2416;fill-opacity:1;stroke-width:9.41543"
+         id="rect119-8-5-7-1-48-2-0-9"
+         width="106.46444"
+         height="38.137589"
+         x="237.6834"
+         y="782.41577"
+         transform="translate(-370.62149,-8.6695)" />
+      <path
+         d="M -70,-150 35.4,273 h -210.8 z"
+         fill="#143b2f"
+         id="tree-tier-0-1-6-8-7-9-1" />
+      <path
+         d="M -70,-150 -4.7,61.5 Q -40.6,19.2 -70,86.9 -99.4,19.2 -135.3,61.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-0-1-8-2-9-0-3" />
+      <path
+         d="M -70,-4.3 86.6,402.2 h -313.2 z"
+         fill="#1b4738"
+         id="tree-tier-1-5-5-4-5-0-5" />
+      <path
+         d="M -70,-4.3 27.1,199 Q -26.3,158.3 -70,223.4 -113.7,158.3 -167.1,199 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-1-2-7-5-4-6-9" />
+      <path
+         d="M -70,141.4 137.7,531.5 H -277.7 Z"
+         fill="#143b2f"
+         id="tree-tier-2-7-6-5-3-1-8" />
+      <path
+         d="M -70,141.4 58.8,336.5 Q -12.1,297.4 -70,359.9 -127.9,297.4 -198.8,336.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-2-6-1-1-12-3-4" />
+      <path
+         d="M -70,287.1 188.8,660.8 H -328.8 Z"
+         fill="#1b4738"
+         id="tree-tier-3-1-8-7-3-8-0" />
+      <path
+         d="M -70,287.1 90.5,473.9 Q 2.2,436.6 -70,496.3 -142.2,436.6 -230.5,473.9 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-3-4-9-11-3-9-7" />
+      <path
+         d="M -70,432.8 240,790 h -620 z"
+         fill="#12342a"
+         id="tree-tier-4-2-2-5-4-3-6" />
+      <path
+         d="M -70,432.8 122.2,611.4 Q 16.5,575.7 -70,632.8 -156.5,575.7 -262.2,611.4 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-4-3-7-2-1-4-3" />
+    </g>
+    <g
+       id="fir-left-1-2-9-9-5-6"
+       style="display:inline"
+       transform="matrix(0.65991262,0,-7.8547073e-4,0.60164306,103.14434,71.404498)">
+      <rect
+         style="fill:#3b2416;fill-opacity:1;stroke-width:9.41543"
+         id="rect119-8-5-7-1-48-2-0-0"
+         width="106.46444"
+         height="38.137589"
+         x="237.6834"
+         y="782.41577"
+         transform="translate(-370.62149,-8.6695)" />
+      <path
+         d="M -70,-150 35.4,273 h -210.8 z"
+         fill="#143b2f"
+         id="tree-tier-0-1-6-8-7-9-6" />
+      <path
+         d="M -70,-150 -4.7,61.5 Q -40.6,19.2 -70,86.9 -99.4,19.2 -135.3,61.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-0-1-8-2-9-0-6" />
+      <path
+         d="M -70,-4.3 86.6,402.2 h -313.2 z"
+         fill="#1b4738"
+         id="tree-tier-1-5-5-4-5-0-1" />
+      <path
+         d="M -70,-4.3 27.1,199 Q -26.3,158.3 -70,223.4 -113.7,158.3 -167.1,199 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-1-2-7-5-4-6-8" />
+      <path
+         d="M -70,141.4 137.7,531.5 H -277.7 Z"
+         fill="#143b2f"
+         id="tree-tier-2-7-6-5-3-1-4" />
+      <path
+         d="M -70,141.4 58.8,336.5 Q -12.1,297.4 -70,359.9 -127.9,297.4 -198.8,336.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-2-6-1-1-12-3-9" />
+      <path
+         d="M -70,287.1 188.8,660.8 H -328.8 Z"
+         fill="#1b4738"
+         id="tree-tier-3-1-8-7-3-8-6" />
+      <path
+         d="M -70,287.1 90.5,473.9 Q 2.2,436.6 -70,496.3 -142.2,436.6 -230.5,473.9 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-3-4-9-11-3-9-3" />
+      <path
+         d="M -70,432.8 240,790 h -620 z"
+         fill="#12342a"
+         id="tree-tier-4-2-2-5-4-3-7" />
+      <path
+         d="M -70,432.8 122.2,611.4 Q 16.5,575.7 -70,632.8 -156.5,575.7 -262.2,611.4 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-4-3-7-2-1-4-8" />
+    </g>
+    <g
+       id="fir-left-1-2-9-6-1"
+       style="display:inline"
+       transform="matrix(0.61868215,0,-0.02986183,0.61094915,1776.2489,81.901814)">
+      <rect
+         style="fill:#3b2416;fill-opacity:1;stroke-width:9.41543"
+         id="rect119-8-5-7-1-48-1-3"
+         width="106.46444"
+         height="38.137589"
+         x="237.6834"
+         y="782.41577"
+         transform="translate(-370.62149,-8.6695)" />
+      <path
+         d="M -70,-150 35.4,273 h -210.8 z"
+         fill="#143b2f"
+         id="tree-tier-0-1-6-8-4-8" />
+      <path
+         d="M -70,-150 -4.7,61.5 Q -40.6,19.2 -70,86.9 -99.4,19.2 -135.3,61.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-0-1-8-2-2-7" />
+      <path
+         d="M -70,-4.3 86.6,402.2 h -313.2 z"
+         fill="#1b4738"
+         id="tree-tier-1-5-5-4-3-4" />
+      <path
+         d="M -70,-4.3 27.1,199 Q -26.3,158.3 -70,223.4 -113.7,158.3 -167.1,199 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-1-2-7-5-2-2" />
+      <path
+         d="M -70,141.4 137.7,531.5 H -277.7 Z"
+         fill="#143b2f"
+         id="tree-tier-2-7-6-5-2-7" />
+      <path
+         d="M -70,141.4 58.8,336.5 Q -12.1,297.4 -70,359.9 -127.9,297.4 -198.8,336.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-2-6-1-1-1-7" />
+      <path
+         d="M -70,287.1 188.8,660.8 H -328.8 Z"
+         fill="#1b4738"
+         id="tree-tier-3-1-8-7-6-9" />
+      <path
+         d="M -70,287.1 90.5,473.9 Q 2.2,436.6 -70,496.3 -142.2,436.6 -230.5,473.9 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-3-4-9-11-8-3" />
+      <path
+         d="M -70,432.8 240,790 h -620 z"
+         fill="#12342a"
+         id="tree-tier-4-2-2-5-5-1" />
+      <path
+         d="M -70,432.8 122.2,611.4 Q 16.5,575.7 -70,632.8 -156.5,575.7 -262.2,611.4 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-4-3-7-2-7-9" />
+    </g>
+    <g
+       id="fir-left-1-2-1"
+       style="display:inline"
+       transform="matrix(0.70863954,0,0,0.59085908,1921.1921,38.599274)">
+      <rect
+         style="display:inline;fill:#3b2416;fill-opacity:1;stroke-width:9.41543"
+         id="rect119-8-5-7-1-8"
+         width="106.46444"
+         height="38.137589"
+         x="237.6834"
+         y="782.41577"
+         transform="translate(-370.62149,-8.6695)" />
+      <path
+         d="M -70,-150 35.4,273 h -210.8 z"
+         fill="#143b2f"
+         id="tree-tier-0-1-6-86" />
+      <path
+         d="M -70,-150 -4.7,61.5 Q -40.6,19.2 -70,86.9 -99.4,19.2 -135.3,61.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-0-1-8-5" />
+      <path
+         d="M -70,-4.3 86.6,402.2 h -313.2 z"
+         fill="#1b4738"
+         id="tree-tier-1-5-5-0" />
+      <path
+         d="M -70,-4.3 27.1,199 Q -26.3,158.3 -70,223.4 -113.7,158.3 -167.1,199 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-1-2-7-2" />
+      <path
+         d="M -70,141.4 137.7,531.5 H -277.7 Z"
+         fill="#143b2f"
+         id="tree-tier-2-7-6-8" />
+      <path
+         d="M -70,141.4 58.8,336.5 Q -12.1,297.4 -70,359.9 -127.9,297.4 -198.8,336.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-2-6-1-6" />
+      <path
+         d="M -70,287.1 188.8,660.8 H -328.8 Z"
+         fill="#1b4738"
+         id="tree-tier-3-1-8-0" />
+      <path
+         d="M -70,287.1 90.5,473.9 Q 2.2,436.6 -70,496.3 -142.2,436.6 -230.5,473.9 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-3-4-9-2" />
+      <path
+         d="M -70,432.8 240,790 h -620 z"
+         fill="#12342a"
+         id="tree-tier-4-2-2-4" />
+      <path
+         d="M -70,432.8 122.2,611.4 Q 16.5,575.7 -70,632.8 -156.5,575.7 -262.2,611.4 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-4-3-7-8" />
+    </g>
+    <g
+       id="snow-drifts"
+       style="display:inline"
+       transform="matrix(2.7256162,0,0,0.96749041,106.7963,-14.705868)">
+      <path
+         d="m -40,520 q 160,-50 300,0 70,28 140,20 V 640 H -40 Z"
+         fill="#f7fbff"
+         id="path1" />
+      <path
+         d="M 840,500 Q 700,455 560,515 500,545 400,540 V 640 H 840 Z"
+         fill="#f4faff"
+         id="path2" />
+      <path
+         d="m -40,560 q 220,-40 460,6 200,44 420,-6 v 80 H -40 Z"
+         fill="#ffffff"
+         fill-opacity="0.85"
+         id="path3" />
+    </g>
+    <!-- ЛЕВАЯ ёлка обочины: ствол за кадром слева, крона не влезает -->
+    <g
+       id="fir-left"
+       style="display:inline"
+       transform="matrix(0.98106056,0,0.06189645,0.96313045,994.6409,-216.66386)">
+      <rect
+         style="fill:#3b2416;fill-opacity:1;stroke-width:9.41543"
+         id="rect119-8-5"
+         width="106.46444"
+         height="38.137589"
+         x="237.6834"
+         y="782.41577"
+         transform="translate(-370.62149,-8.6695)" />
+      <path
+         d="M -70,-150 35.4,273 h -210.8 z"
+         fill="#143b2f"
+         id="tree-tier-0" />
+      <path
+         d="M -70,-150 -4.7,61.5 Q -40.6,19.2 -70,86.9 -99.4,19.2 -135.3,61.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-0" />
+      <path
+         d="M -70,-4.3 86.6,402.2 h -313.2 z"
+         fill="#1b4738"
+         id="tree-tier-1" />
+      <path
+         d="M -70,-4.3 27.1,199 Q -26.3,158.3 -70,223.4 -113.7,158.3 -167.1,199 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-1" />
+      <path
+         d="M -70,141.4 137.7,531.5 H -277.7 Z"
+         fill="#143b2f"
+         id="tree-tier-2" />
+      <path
+         d="M -70,141.4 58.8,336.5 Q -12.1,297.4 -70,359.9 -127.9,297.4 -198.8,336.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-2" />
+      <path
+         d="M -70,287.1 188.8,660.8 H -328.8 Z"
+         fill="#1b4738"
+         id="tree-tier-3" />
+      <path
+         d="M -70,287.1 90.5,473.9 Q 2.2,436.6 -70,496.3 -142.2,436.6 -230.5,473.9 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-3" />
+      <path
+         d="M -70,432.8 240,790 h -620 z"
+         fill="#12342a"
+         id="tree-tier-4" />
+      <path
+         d="M -70,432.8 122.2,611.4 Q 16.5,575.7 -70,632.8 -156.5,575.7 -262.2,611.4 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-4" />
+    </g>
+    <g
+       id="fir-left-1"
+       style="display:inline"
+       transform="matrix(0.98106056,0,-0.07958114,0.96749041,322.42717,-253.7967)">
+      <rect
+         style="fill:#3b2416;fill-opacity:1;stroke-width:9.41543"
+         id="rect119-8-5-7"
+         width="106.46444"
+         height="38.137589"
+         x="237.6834"
+         y="782.41577"
+         transform="translate(-370.62149,-8.6695)" />
+      <path
+         d="M -70,-150 35.4,273 h -210.8 z"
+         fill="#143b2f"
+         id="tree-tier-0-1" />
+      <path
+         d="M -70,-150 -4.7,61.5 Q -40.6,19.2 -70,86.9 -99.4,19.2 -135.3,61.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-0-1" />
+      <path
+         d="M -70,-4.3 86.6,402.2 h -313.2 z"
+         fill="#1b4738"
+         id="tree-tier-1-5" />
+      <path
+         d="M -70,-4.3 27.1,199 Q -26.3,158.3 -70,223.4 -113.7,158.3 -167.1,199 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-1-2" />
+      <path
+         d="M -70,141.4 137.7,531.5 H -277.7 Z"
+         fill="#143b2f"
+         id="tree-tier-2-7" />
+      <path
+         d="M -70,141.4 58.8,336.5 Q -12.1,297.4 -70,359.9 -127.9,297.4 -198.8,336.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-2-6" />
+      <path
+         d="M -70,287.1 188.8,660.8 H -328.8 Z"
+         fill="#1b4738"
+         id="tree-tier-3-1" />
+      <path
+         d="M -70,287.1 90.5,473.9 Q 2.2,436.6 -70,496.3 -142.2,436.6 -230.5,473.9 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-3-4" />
+      <path
+         d="M -70,432.8 240,790 h -620 z"
+         fill="#12342a"
+         id="tree-tier-4-2" />
+      <path
+         d="M -70,432.8 122.2,611.4 Q 16.5,575.7 -70,632.8 -156.5,575.7 -262.2,611.4 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-4-3" />
+    </g>
+    <g
+       id="fir-left-1-4"
+       style="display:inline"
+       transform="matrix(0.98106056,0,0.05747526,0.96749041,2212.5269,-246.50959)">
+      <rect
+         style="fill:#3b2416;fill-opacity:1;stroke-width:9.41543"
+         id="rect119-8-5-7-2"
+         width="106.46444"
+         height="38.137589"
+         x="237.6834"
+         y="782.41577"
+         transform="translate(-370.62149,-8.6695)" />
+      <path
+         d="M -70,-150 35.4,273 h -210.8 z"
+         fill="#143b2f"
+         id="tree-tier-0-1-7" />
+      <path
+         d="M -70,-150 -4.7,61.5 Q -40.6,19.2 -70,86.9 -99.4,19.2 -135.3,61.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-0-1-7" />
+      <path
+         d="M -70,-4.3 86.6,402.2 h -313.2 z"
+         fill="#1b4738"
+         id="tree-tier-1-5-9" />
+      <path
+         d="M -70,-4.3 27.1,199 Q -26.3,158.3 -70,223.4 -113.7,158.3 -167.1,199 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-1-2-3" />
+      <path
+         d="M -70,141.4 137.7,531.5 H -277.7 Z"
+         fill="#143b2f"
+         id="tree-tier-2-7-1" />
+      <path
+         d="M -70,141.4 58.8,336.5 Q -12.1,297.4 -70,359.9 -127.9,297.4 -198.8,336.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-2-6-9" />
+      <path
+         d="M -70,287.1 188.8,660.8 H -328.8 Z"
+         fill="#1b4738"
+         id="tree-tier-3-1-86" />
+      <path
+         d="M -70,287.1 90.5,473.9 Q 2.2,436.6 -70,496.3 -142.2,436.6 -230.5,473.9 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-3-4-5" />
+      <path
+         d="M -70,432.8 240,790 h -620 z"
+         fill="#12342a"
+         id="tree-tier-4-2-0" />
+      <path
+         d="M -70,432.8 122.2,611.4 Q 16.5,575.7 -70,632.8 -156.5,575.7 -262.2,611.4 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="tree-snow-4-3-2" />
+    </g>
+    <!-- ПРАВАЯ ёлка обочины: крона не влезает справа -->
+    <g
+       id="fir-right"
+       transform="matrix(0.98106056,0,0.05878154,0.96749041,632.11006,-228.59136)">
+      <rect
+         style="fill:#3b2416;fill-opacity:1;stroke-width:10.6397"
+         id="rect119-8"
+         width="93.460167"
+         height="55.476601"
+         x="659.00537"
+         y="523.95935"
+         transform="translate(184.22706,221.07246)" />
+      <path
+         d="M 880,-140 982,265 H 778 Z"
+         fill="#143b2f"
+         id="path4" />
+      <path
+         d="M 880,-140 943.2,62.5 Q 908.5,22 880,86.8 851.5,22 816.8,62.5 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="path5" />
+      <path
+         d="m 880,-0.5 151.5,389.2 h -303 z"
+         fill="#1b4738"
+         id="path6" />
+      <path
+         d="m 880,-0.5 93.9,194.6 Q 922.3,155.2 880,217.5 837.7,155.2 786.1,194.1 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="path7" />
+      <path
+         d="m 880,139 201,373.5 H 679 Z"
+         fill="#143b2f"
+         id="path8" />
+      <path
+         d="m 880,139 124.6,186.8 Q 936.1,288.4 880,348.2 823.9,288.4 755.4,325.8 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="path9" />
+      <path
+         d="m 880,278.5 250.5,357.7 h -501 z"
+         fill="#1b4738"
+         id="path10" />
+      <path
+         d="m 880,278.5 155.3,178.9 Q 949.9,421.6 880,478.8 810.1,421.6 724.7,457.4 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="path11" />
+      <path
+         d="m 880,418 300,342 H 580 Z"
+         fill="#12342a"
+         id="path12" />
+      <path
+         d="m 880,418 186,171 Q 963.7,554.8 880,609.5 796.3,554.8 694,589 Z"
+         fill="#ffffff"
+         fill-opacity="0.92"
+         id="path13" />
+    </g>
+    <!-- снежинки (только снег) -->
+    <g
+       id="snowflakes"
+       transform="matrix(0.98106056,0,0,0.96749041,832.26081,-14.705868)">
+      <circle
+         cx="0"
+         cy="0"
+         r="1.6"
+         fill="#ffffff"
+         fill-opacity="0.45"
+         id="flake-0" />
+      <circle
+         cx="397.60001"
+         cy="499.79999"
+         r="2.5"
+         fill="#ffffff"
+         fill-opacity="0.73"
+         id="flake-1" />
+      <circle
+         cx="795.20001"
+         cy="399.60001"
+         r="3.4000001"
+         fill="#ffffff"
+         fill-opacity="0.61"
+         id="flake-2" />
+      <circle
+         cx="392.79999"
+         cy="299.39999"
+         r="4.3000002"
+         fill="#ffffff"
+         fill-opacity="0.49"
+         id="flake-3" />
+      <circle
+         cx="790.40002"
+         cy="199.2"
+         r="1.6"
+         fill="#ffffff"
+         fill-opacity="0.77"
+         id="flake-4" />
+      <circle
+         cx="388"
+         cy="99"
+         r="2.5"
+         fill="#ffffff"
+         fill-opacity="0.65"
+         id="flake-5" />
+      <circle
+         cx="785.59998"
+         cy="598.79999"
+         r="3.4000001"
+         fill="#ffffff"
+         fill-opacity="0.53"
+         id="flake-6" />
+      <circle
+         cx="383.20001"
+         cy="498.60001"
+         r="4.3000002"
+         fill="#ffffff"
+         fill-opacity="0.81"
+         id="flake-7" />
+      <circle
+         cx="780.79999"
+         cy="398.39999"
+         r="1.6"
+         fill="#ffffff"
+         fill-opacity="0.69"
+         id="flake-8" />
+      <circle
+         cx="378.39999"
+         cy="298.20001"
+         r="2.5"
+         fill="#ffffff"
+         fill-opacity="0.57"
+         id="flake-9" />
+      <circle
+         cx="776"
+         cy="198"
+         r="3.4000001"
+         fill="#ffffff"
+         fill-opacity="0.45"
+         id="flake-10" />
+      <circle
+         cx="373.60001"
+         cy="97.800003"
+         r="4.3000002"
+         fill="#ffffff"
+         fill-opacity="0.73"
+         id="flake-11" />
+      <circle
+         cx="771.20001"
+         cy="597.59998"
+         r="1.6"
+         fill="#ffffff"
+         fill-opacity="0.61"
+         id="flake-12" />
+      <circle
+         cx="368.79999"
+         cy="497.39999"
+         r="2.5"
+         fill="#ffffff"
+         fill-opacity="0.49"
+         id="flake-13" />
+      <circle
+         cx="766.40002"
+         cy="397.20001"
+         r="3.4000001"
+         fill="#ffffff"
+         fill-opacity="0.77"
+         id="flake-14" />
+      <circle
+         cx="364"
+         cy="297"
+         r="4.3000002"
+         fill="#ffffff"
+         fill-opacity="0.65"
+         id="flake-15" />
+      <circle
+         cx="761.59998"
+         cy="196.8"
+         r="1.6"
+         fill="#ffffff"
+         fill-opacity="0.53"
+         id="flake-16" />
+      <circle
+         cx="359.20001"
+         cy="96.599998"
+         r="2.5"
+         fill="#ffffff"
+         fill-opacity="0.81"
+         id="flake-17" />
+      <circle
+         cx="756.79999"
+         cy="596.40002"
+         r="3.4000001"
+         fill="#ffffff"
+         fill-opacity="0.69"
+         id="flake-18" />
+      <circle
+         cx="354.39999"
+         cy="496.20001"
+         r="4.3000002"
+         fill="#ffffff"
+         fill-opacity="0.57"
+         id="flake-19" />
+      <circle
+         cx="752"
+         cy="396"
+         r="1.6"
+         fill="#ffffff"
+         fill-opacity="0.45"
+         id="flake-20" />
+      <circle
+         cx="349.60001"
+         cy="295.79999"
+         r="2.5"
+         fill="#ffffff"
+         fill-opacity="0.73"
+         id="flake-21" />
+      <circle
+         cx="747.20001"
+         cy="195.60001"
+         r="3.4000001"
+         fill="#ffffff"
+         fill-opacity="0.61"
+         id="flake-22" />
+      <circle
+         cx="344.79999"
+         cy="95.400002"
+         r="4.3000002"
+         fill="#ffffff"
+         fill-opacity="0.49"
+         id="flake-23" />
+      <circle
+         cx="742.40002"
+         cy="595.20001"
+         r="1.6"
+         fill="#ffffff"
+         fill-opacity="0.77"
+         id="flake-24" />
+      <circle
+         cx="340"
+         cy="495"
+         r="2.5"
+         fill="#ffffff"
+         fill-opacity="0.65"
+         id="flake-25" />
+      <circle
+         cx="737.59998"
+         cy="394.79999"
+         r="3.4000001"
+         fill="#ffffff"
+         fill-opacity="0.53"
+         id="flake-26" />
+      <circle
+         cx="335.20001"
+         cy="294.60001"
+         r="4.3000002"
+         fill="#ffffff"
+         fill-opacity="0.81"
+         id="flake-27" />
+      <circle
+         cx="732.79999"
+         cy="194.39999"
+         r="1.6"
+         fill="#ffffff"
+         fill-opacity="0.69"
+         id="flake-28" />
+      <circle
+         cx="330.39999"
+         cy="94.199997"
+         r="2.5"
+         fill="#ffffff"
+         fill-opacity="0.57"
+         id="flake-29" />
+      <circle
+         cx="728"
+         cy="594"
+         r="3.4000001"
+         fill="#ffffff"
+         fill-opacity="0.45"
+         id="flake-30" />
+      <circle
+         cx="325.60001"
+         cy="493.79999"
+         r="4.3000002"
+         fill="#ffffff"
+         fill-opacity="0.73"
+         id="flake-31" />
+      <circle
+         cx="723.20001"
+         cy="393.60001"
+         r="1.6"
+         fill="#ffffff"
+         fill-opacity="0.61"
+         id="flake-32" />
+      <circle
+         cx="320.79999"
+         cy="293.39999"
+         r="2.5"
+         fill="#ffffff"
+         fill-opacity="0.49"
+         id="flake-33" />
+    </g>
+  </g>
+  <!-- ============================================================ -->
+  <!-- 2. Брюхо оленя, нависающее над камерой                       -->
+  <!-- ============================================================ -->
+  <g
+     id="belly"
+     transform="matrix(0.38821208,0,0,0.96749041,1072.4073,23.104104)">
+    <ellipse
+       cx="400"
+       cy="6"
+       rx="669.87213"
+       ry="126"
+       fill="url(#belly-fur)"
+       id="ellipse50"
+       style="fill:url(#belly-fur)" />
+    <ellipse
+       cx="400"
+       cy="60"
+       rx="336"
+       ry="60"
+       fill="#d6b286"
+       fill-opacity="0.6"
+       id="ellipse51" />
+    <!-- косматые клочья шерсти по краю живота -->
+    <g
+       id="belly-tufts">
+      <path
+         d="m 64,116 q 14,34 28,0 z"
+         fill="#5c381d"
+         id="path51" />
+      <path
+         d="m 130,126 q 12,34 24,0 z"
+         fill="#7a4e2a"
+         id="path52" />
+      <path
+         d="m 196,136 q 12,34 24,0 z"
+         fill="#5c381d"
+         id="path53" />
+      <path
+         d="m 262,144 q 12,34 24,0 z"
+         fill="#7a4e2a"
+         id="path54" />
+      <path
+         d="m 328,150 q 12,34 24,0 z"
+         fill="#5c381d"
+         id="path55" />
+      <path
+         d="m 394,152 q 12,34 24,0 z"
+         fill="#7a4e2a"
+         id="path56" />
+      <path
+         d="m 460,150 q 12,34 24,0 z"
+         fill="#5c381d"
+         id="path57" />
+      <path
+         d="m 526,144 q 12,34 24,0 z"
+         fill="#7a4e2a"
+         id="path58" />
+      <path
+         d="m 592,136 q 12,34 24,0 z"
+         fill="#5c381d"
+         id="path59" />
+      <path
+         d="m 658,126 q 12,34 24,0 z"
+         fill="#7a4e2a"
+         id="path60" />
+      <path
+         d="m 724,116 q 14,34 28,0 z"
+         fill="#5c381d"
+         id="path61" />
+    </g>
+  </g>
+  <!-- ============================================================ -->
+  <!-- 3. Передние ноги по краям кадра (крупный план)               -->
+  <!-- ============================================================ -->
+  <g
+     id="leg-left"
+     transform="matrix(1.360762,0,0,1.4052725,801.8847,6.307676)">
+    <path
+       d="m 108,-48 q 6,318 16,486 h 52 q 10,-168 16,-486 z"
+       fill="url(#leg-fur)"
+       id="path62"
+       style="fill:url(#linearGradient13)" />
+    <g
+       fill="#5c381d"
+       id="g65">
+      <path
+         d="m 122,120 q 28,18 56,0 -28,26 -56,0 z"
+         id="path63" />
+      <path
+         d="m 122,198 q 28,18 56,0 -28,26 -56,0 z"
+         id="path64" />
+      <path
+         d="m 124,276 q 26,18 52,0 -26,26 -52,0 z"
+         id="path65" />
+    </g>
+    <!-- снежные брызги -->
+  </g>
+  <g
+     id="leg-right"
+     transform="matrix(1.3354487,0,0,1.4338241,576.39265,7.6781457)">
+    <path
+       d="m 608,-48 q 6,318 16,486 h 52 q 10,-168 16,-486 z"
+       fill="url(#leg-fur)"
+       id="path69"
+       style="fill:url(#linearGradient14)" />
+    <g
+       fill="#5c381d"
+       id="g72">
+      <path
+         d="m 622,120 q 28,18 56,0 -28,26 -56,0 z"
+         id="path70" />
+      <path
+         d="m 622,198 q 28,18 56,0 -28,26 -56,0 z"
+         id="path71" />
+      <path
+         d="m 624,276 q 26,18 52,0 -26,26 -52,0 z"
+         id="path72" />
+    </g>
+  </g>
+  <!-- ============================================================ -->
+  <!-- 4. Перевёрнутая удивлённая морда оленя с рогами              -->
+  <!--    (голова повёрнута на 180°: рога свисают вниз между ног)    -->
+  <!-- ============================================================ -->
+  <g
+     id="g119"
+     transform="matrix(2.8061135,0,0,2.2346814,99.984302,-211.87164)">
+    <g
+       id="reindeer-head">
+      <!-- уши (по бокам, слегка опущены вниз из-за переворота) -->
+      <g
+         id="ears">
+        <g
+           transform="rotate(-28,491.85169,-622.88666)"
+           id="g77">
+          <ellipse
+             cx="0"
+             cy="0"
+             rx="26"
+             ry="13"
+             fill="#7c4f2b"
+             id="ellipse76" />
+          <ellipse
+             cx="0"
+             cy="0"
+             rx="16"
+             ry="7"
+             fill="#c98f86"
+             id="ellipse77" />
+        </g>
+        <g
+           transform="rotate(28,-91.851694,981.42571)"
+           id="g79">
+          <ellipse
+             cx="0"
+             cy="0"
+             rx="26"
+             ry="13"
+             fill="#7c4f2b"
+             id="ellipse78" />
+          <ellipse
+             cx="0"
+             cy="0"
+             rx="16"
+             ry="7"
+             fill="#c98f86"
+             id="ellipse79" />
+        </g>
+      </g>
+      <!-- ветвистые рога, свисающие вниз -->
+      <g
+         id="antlers"
+         stroke="#d8c39a"
+         fill="none"
+         stroke-linecap="round">
+        <!-- левый рог (экранный) -->
+        <path
+           d="m 384,224 q -30,40 -14,86"
+           stroke-width="12"
+           id="path79" />
+        <path
+           d="m 362,258 q -30,-6 -36,18"
+           stroke-width="8"
+           id="path80" />
+        <path
+           d="m 366,282 q -28,8 -22,32"
+           stroke-width="8"
+           id="path81" />
+        <path
+           d="m 372,302 q 16,24 6,44"
+           stroke-width="8"
+           id="path82" />
+        <!-- правый рог (экранный) -->
+        <path
+           d="m 416,224 q 30,40 14,86"
+           stroke-width="12"
+           id="path83" />
+        <path
+           d="m 438,258 q 30,-6 36,18"
+           stroke-width="8"
+           id="path84" />
+        <path
+           d="m 434,282 q 28,8 22,32"
+           stroke-width="8"
+           id="path85" />
+        <path
+           d="m 428,302 q -16,24 -6,44"
+           stroke-width="8"
+           id="path86" />
+        <!-- светлые кончики -->
+        <g
+           fill="#e7d6b4"
+           stroke="none"
+           id="g93">
+          <circle
+             cx="370"
+             cy="310"
+             r="6.5"
+             id="circle86" />
+          <circle
+             cx="326"
+             cy="276"
+             r="5.5"
+             id="circle87" />
+          <circle
+             cx="344"
+             cy="314"
+             r="5.5"
+             id="circle88" />
+          <circle
+             cx="378"
+             cy="346"
+             r="5"
+             id="circle89" />
+          <circle
+             cx="430"
+             cy="310"
+             r="6.5"
+             id="circle90" />
+          <circle
+             cx="474"
+             cy="276"
+             r="5.5"
+             id="circle91" />
+          <circle
+             cx="456"
+             cy="314"
+             r="5.5"
+             id="circle92" />
+          <circle
+             cx="422"
+             cy="346"
+             r="5"
+             id="circle93" />
+        </g>
+      </g>
+      <!-- голова -->
+      <g
+         id="head-base">
+        <ellipse
+           cx="400"
+           cy="190"
+           rx="57"
+           ry="63"
+           fill="#7a4d29"
+           id="ellipse93" />
+        <ellipse
+           cx="382"
+           cy="182"
+           rx="28"
+           ry="30"
+           fill="#8d5c33"
+           transform="rotate(-18,382,182)"
+           id="ellipse94" />
+      </g>
+      <!-- вытянутая морда (после переворота — сверху) -->
+      <g
+         id="muzzle">
+        <ellipse
+           cx="400"
+           cy="184"
+           rx="35"
+           ry="45"
+           fill="#c69a6b"
+           id="ellipse95" />
+        <ellipse
+           cx="400"
+           cy="194"
+           rx="24"
+           ry="26"
+           fill="#e2bf94"
+           id="ellipse96" />
+        <!-- раздутые ноздри -->
+        <circle
+           cx="412"
+           cy="194"
+           r="5.5"
+           fill="#3b2416"
+           id="circle96" />
+        <circle
+           cx="388"
+           cy="194"
+           r="5.5"
+           fill="#3b2416"
+           id="circle97" />
+      </g>
+      <!-- красный нос -->
+      <g
+         id="nose">
+        <circle
+           cx="400"
+           cy="212"
+           r="12"
+           fill="#e05252"
+           id="circle98" />
+        <circle
+           cx="396"
+           cy="208"
+           r="4"
+           fill="#ffffff"
+           fill-opacity="0.55"
+           id="circle99" />
+      </g>
+      <!-- удивлённый маленький рот «o» и язык (сверху из-за переворота) -->
+      <g
+         id="mouth">
+        <ellipse
+           cx="400"
+           cy="140"
+           rx="12"
+           ry="16"
+           fill="#5a2a22"
+           id="ellipse99" />
+        <ellipse
+           cx="400"
+           cy="134"
+           rx="7"
+           ry="5"
+           fill="#f472b6"
+           id="ellipse100" />
+      </g>
+      <!-- большие круглые удивлённые глаза -->
+      <g
+         id="eyes">
+        <g
+           id="eye-left">
+          <circle
+             cx="375"
+             cy="220"
+             fill="#ffffff"
+             stroke="#3b2416"
+             stroke-width="3"
+             id="ellipse101"
+             r="19" />
+          <circle
+             cx="378"
+             cy="224"
+             r="7.5"
+             fill="#1f2937"
+             id="circle101" />
+          <circle
+             cx="375"
+             cy="221"
+             r="2.5999999"
+             fill="#ffffff"
+             id="circle102" />
+        </g>
+        <g
+           id="eye-right">
+          <circle
+             cx="425"
+             cy="220"
+             fill="#ffffff"
+             stroke="#3b2416"
+             stroke-width="3"
+             id="ellipse102"
+             r="19" />
+          <circle
+             cx="422"
+             cy="224"
+             r="7.5"
+             fill="#1f2937"
+             id="circle103" />
+          <circle
+             cx="419"
+             cy="221"
+             r="2.5999999"
+             fill="#ffffff"
+             id="circle104" />
+        </g>
+      </g>
+      <!-- приподнятые недоумевающие брови -->
+      <g
+         id="eyebrows"
+         stroke="#3b2416"
+         stroke-width="5"
+         stroke-linecap="round"
+         fill="none">
+        <path
+           d="m 362,244 q 13,14 27,2"
+           id="path104" />
+        <path
+           d="m 412,252 q 14,-6 27,-12"
+           id="path105" />
+      </g>
+    </g>
+  </g>
+  <!-- ============================================================ -->
+  <!-- 5. Комиксная подпись «ыэЭ???»                                -->
+  <!-- ============================================================ -->
+  <!-- ============================================================ -->
+  <!-- 6. Кинематографические полосы letterbox                      -->
+  <!-- ============================================================ -->
+  <!-- ============================================================ -->
+  <!-- 7. Виньетка                                                  -->
+  <!-- ============================================================ -->
+  <rect
+     style="display:inline;fill:#000000;stroke-width:0.974252"
+     id="rect119"
+     width="4.510623"
+     height="9.6378355"
+     x="1459.9893"
+     y="361.16971" />
+</svg>

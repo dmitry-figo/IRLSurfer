@@ -342,7 +342,7 @@ const poseDebug =
 
   function togglePause(): void {
     // The level-up insert owns the pause for its few seconds.
-    if (game.isCelebrating) return;
+    if (game.isCelebrating || game.isReindeerPov) return;
     clearShopResumeTimer();
     const nextPaused = !game.state.isPaused;
     game.state.isPaused = nextPaused;
@@ -428,15 +428,15 @@ const poseDebug =
   });
   game.onOpenShop = (source) => shopModal.open(source);
 
-  // Level-up congratulation insert: the game pauses itself for a few seconds
-  // (fanfare, fireworks, applause, whistle) and then auto-resumes.
-  game.onLevelUp = () => {
+  // Level-up congratulation insert and New Year reindeer-duck POV insert both
+  // pause the run themselves for a few seconds, then resume automatically.
+  const handleCutsceneStart = (): void => {
     clearShopResumeTimer();
     autoPausedForPose = false;
     detector.pause();
     updatePauseButton();
   };
-  game.onCelebrationEnd = () => {
+  const handleCutsceneEnd = (): void => {
     if (shopModal.isOpen()) {
       // The shop keeps the run paused until the player returns.
       game.state.isPaused = true;
@@ -448,6 +448,10 @@ const poseDebug =
     }
     updatePauseButton();
   };
+  game.onLevelUp = handleCutsceneStart;
+  game.onCelebrationEnd = handleCutsceneEnd;
+  game.onReindeerPovStart = handleCutsceneStart;
+  game.onReindeerPovEnd = handleCutsceneEnd;
 
   // Fix replay lane de-sync: reset detector lane state on game restart
   game.onRestart = () => {
