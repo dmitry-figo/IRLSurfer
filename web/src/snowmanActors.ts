@@ -563,7 +563,7 @@ export function drawSnowmanObstacles(
 ): void {
   ctx.save();
   for (const obs of obstacles) {
-    if (obs.cleared || obs.z < 0.02 || obs.z > 1.05) continue;
+    if (obs.absorbed || obs.z < 0.02 || obs.z > 1.05) continue;
     const cx = proj.x(obs.lane, obs.z, w, vanishX);
     const groundY = proj.y(obs.z, h, horizonY);
     const s = depthScale(proj, obs.z);

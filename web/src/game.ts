@@ -105,8 +105,30 @@ export interface Obstacle {
   type: ObstacleType;
   z: number; // 0 (horizon) to 1.0 (player position)
   cleared: boolean;
+  /** Absorbed by the Super-Surf shield: hidden immediately (unlike cleared). */
+  absorbed?: boolean;
   /** Art is drawn horizontally flipped; hint badges always stay direct. */
   mirrored?: boolean;
+}
+
+/** Depth Z at which the player character sits on the track. */
+export const PLAYER_Z = 0.88;
+
+/**
+ * Depth layering against the hero: an obstacle at z > PLAYER_Z is closer to the
+ * camera than the hero (already passed), so it is painted on top of the hero
+ * and stays there until the end of its track.
+ */
+export function splitObstaclesByPlayerDepth<T extends { z: number }>(
+  obstacles: T[],
+): { behind: T[]; front: T[] } {
+  const behind: T[] = [];
+  const front: T[] = [];
+  for (const obs of obstacles) {
+    if (obs.z > PLAYER_Z) front.push(obs);
+    else behind.push(obs);
+  }
+  return { behind, front };
 }
 
 export interface Coin {
@@ -676,6 +698,7 @@ export class GameState {
               this.isHoverboardActive = false;
               this.hoverboardRemainingSec = 0;
               obs.cleared = true;
+              obs.absorbed = true;
               shieldAbsorbed = true;
               this.screenShake = 0.5;
               this.createShieldAbsorptionParticles();
@@ -1909,8 +1932,8 @@ export class RunnerGame {
         drawPlayer();
         return;
       }
-      const anchorX = this.getTrackX(this.state.currentLaneX, 0.88, w, vanishX);
-      const anchorY = this.getTrackY(0.88, h, horizonY);
+      const anchorX = this.getTrackX(this.state.currentLaneX, PLAYER_Z, w, vanishX);
+      const anchorY = this.getTrackY(PLAYER_Z, h, horizonY);
       const dx = pose.x * w;
       const dy = -pose.y * h;
       const pivotY = anchorY - 14 + dy;
@@ -1953,6 +1976,12 @@ export class RunnerGame {
       }
     };
 
+    // Obstacles split into the far layer (behind the hero) and the near layer
+    // (already passed the hero, painted on top of it until they leave track).
+    const { behind: obstaclesBehind, front: obstaclesFront } = splitObstaclesByPlayerDepth(
+      this.state.obstacles,
+    );
+
     if (this._skin === 'christmas') {
       const proj: TrackProjection = {
         x: (lane, z, ww, vx) => this.getTrackX(lane, z, ww, vx),
@@ -1969,10 +1998,13 @@ export class RunnerGame {
       drawWinterOrnaments(ctx, w, h, horizonY, vanishX, now, this.state.coinsList, proj);
 
       // 4. Festive obstacles (garland arch, gifts, Christmas tree)
-      drawWinterObstacles(ctx, w, h, horizonY, vanishX, now, this.state.obstacles, proj, false);
+      drawWinterObstacles(ctx, w, h, horizonY, vanishX, now, obstaclesBehind, proj, false);
 
       // 5. Santa riding a snowboard with a snow spray trail
       drawHero(() => drawSantaPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj));
+
+      // 5b. Passed obstacles pop to the top layer above the hero
+      drawWinterObstacles(ctx, w, h, horizonY, vanishX, now, obstaclesFront, proj, false);
 
       // 6. Snow spray / confetti particles
       this.drawParticles(ctx, w, h, horizonY, vanishX);
@@ -2024,7 +2056,7 @@ export class RunnerGame {
         horizonY,
         vanishX,
         now,
-        this.state.obstacles,
+        obstaclesBehind,
         proj,
         usesNewYearObstacles(this._skin),
         reindeerKick,
@@ -2032,7 +2064,7 @@ export class RunnerGame {
       );
 
       // 6. Ded Moroz riding a snowboard with a staff and snow spray
-      const playerZ = 0.88;
+      const playerZ = PLAYER_Z;
       const playerBaseX = proj.x(this.state.currentLaneX, playerZ, w, vanishX);
       const playerGroundY = proj.y(playerZ, h, horizonY);
       const defeatPosePx = defeat
@@ -2077,6 +2109,21 @@ export class RunnerGame {
         drawHero(() => drawDedMorozPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj));
       }
 
+      // 6b. Passed obstacles pop to the top layer above Ded Moroz
+      drawWinterObstacles(
+        ctx,
+        w,
+        h,
+        horizonY,
+        vanishX,
+        now,
+        obstaclesFront,
+        proj,
+        usesNewYearObstacles(this._skin),
+        reindeerKick,
+        reindeerBite,
+      );
+
       // 7. Snow spray / confetti particles
       this.drawParticles(ctx, w, h, horizonY, vanishX);
 
@@ -2109,10 +2156,13 @@ export class RunnerGame {
 
       // 6. Winter obstacles: snow boulders to jump, semicircular ice-brick gates to duck,
       //    wind-bent pines to dodge
-      drawSnowmanObstacles(ctx, w, h, horizonY, vanishX, now, this.state.obstacles, proj);
+      drawSnowmanObstacles(ctx, w, h, horizonY, vanishX, now, obstaclesBehind, proj);
 
       // 7. Snowman in a scarf, compact black Miami sunglasses and knitted SPORT hat
       drawHero(() => drawSnowmanPlayer(ctx, w, h, horizonY, vanishX, now, this.state, proj));
+
+      // 7b. Passed obstacles pop to the top layer above the snowman
+      drawSnowmanObstacles(ctx, w, h, horizonY, vanishX, now, obstaclesFront, proj);
 
       // 8. Snow spray / confetti particles
       this.drawParticles(ctx, w, h, horizonY, vanishX);
@@ -2133,10 +2183,13 @@ export class RunnerGame {
       this.drawCoins(ctx, w, h, horizonY, vanishX, now);
 
       // 4. Beach Obstacles (Driftwood hurdle, Surf Shack awning, Lifeguard tower)
-      this.drawObstacles(ctx, w, h, horizonY, vanishX, now);
+      this.drawObstacles(ctx, w, h, horizonY, vanishX, now, obstaclesBehind);
 
       // 5. Retro Wood-Grain Longboard Surfer & Water Spray
       drawHero(() => this.drawPlayer(ctx, w, h, horizonY, vanishX, now));
+
+      // 5b. Passed obstacles pop to the top layer above the surfer
+      this.drawObstacles(ctx, w, h, horizonY, vanishX, now, obstaclesFront);
 
       // 6. Natural Ocean Spray Particles
       this.drawParticles(ctx, w, h, horizonY, vanishX);
@@ -2800,10 +2853,11 @@ export class RunnerGame {
     horizonY: number,
     vanishX: number,
     _now: number,
+    obstacles: Obstacle[],
   ): void {
     ctx.save();
-    for (const obs of this.state.obstacles) {
-      if (obs.cleared || obs.z < 0.02 || obs.z > 1.05) continue;
+    for (const obs of obstacles) {
+      if (obs.absorbed || obs.z < 0.02 || obs.z > 1.05) continue;
 
       const cx = this.getTrackX(obs.lane, obs.z, w, vanishX);
       const groundY = this.getTrackY(obs.z, h, horizonY);
@@ -3061,7 +3115,7 @@ export class RunnerGame {
     vanishX: number,
     now: number,
   ): void {
-    const playerZ = 0.88;
+    const playerZ = PLAYER_Z;
     const px = this.getTrackX(this.state.currentLaneX, playerZ, w, vanishX);
     const groundY = this.getTrackY(playerZ, h, horizonY);
 
@@ -3530,7 +3584,7 @@ export class RunnerGame {
     horizonY: number,
     vanishX: number,
   ): void {
-    const playerZ = 0.88;
+    const playerZ = PLAYER_Z;
     const px = this.getTrackX(0, playerZ, w, vanishX);
     const py = this.getTrackY(playerZ, h, horizonY);
 
@@ -3553,7 +3607,7 @@ export class RunnerGame {
     horizonY: number,
     vanishX: number,
   ): void {
-    const playerZ = 0.88;
+    const playerZ = PLAYER_Z;
     const px = this.getTrackX(0, playerZ, w, vanishX);
     const py = this.getTrackY(playerZ, h, horizonY);
 
