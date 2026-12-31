@@ -232,6 +232,8 @@ export class GameState {
   defeatElapsed: number = 0;
   /** Art of the obstacle that caused the defeat was mirrored (reindeer kicks right). */
   defeatMirrored: boolean = false;
+  /** Id of the obstacle that caused the defeat (only that reindeer kicks/bites). */
+  defeatObstacleId: number | null = null;
 
   // Entities
   obstacles: Obstacle[] = [];
@@ -344,6 +346,7 @@ export class GameState {
     this.defeatKind = 'none';
     this.defeatElapsed = 0;
     this.defeatMirrored = false;
+    this.defeatObstacleId = null;
     this.targetLane = 0;
     this.currentLaneX = 0;
     this.isJumping = false;
@@ -705,13 +708,18 @@ export class GameState {
               this.spawnFloatingText(t('float.deflect'), 0, -60, fxPalette(this.skin).deflectLabel, 18);
             } else {
               collision = true;
-              this.isGameOver = true;
-              this.defeatKind = defeatAnimationFor(this.skin, obs.type);
-              this.defeatElapsed = 0;
-              this.defeatMirrored = obs.mirrored === true;
-              this.screenShake = 0;
-              this.combo = 0;
-              this.saveHighScore();
+              // Two obstacles in the corridor on the same frame: the first one
+              // stays the crash cause (id / mirrored art must not be rewritten).
+              if (!this.isGameOver) {
+                this.isGameOver = true;
+                this.defeatKind = defeatAnimationFor(this.skin, obs.type);
+                this.defeatElapsed = 0;
+                this.defeatMirrored = obs.mirrored === true;
+                this.defeatObstacleId = obs.id;
+                this.screenShake = 0;
+                this.combo = 0;
+                this.saveHighScore();
+              }
             }
           }
         }
@@ -2047,6 +2055,8 @@ export class RunnerGame {
         ? reindeerKickAmount(this.state.defeatElapsed)
         : 0;
       const reindeerBite = reindeerDefeat ? reindeerBiteAmount(this.state.defeatElapsed) : 0;
+      // Only the reindeer the player crashed into kicks and bites.
+      const reindeerHitId = reindeerDefeat ? this.state.defeatObstacleId : null;
 
       // 5. Russian New Year obstacles: reindeer across the lane, sleigh with the Snow Maiden, tree
       drawWinterObstacles(
@@ -2061,6 +2071,7 @@ export class RunnerGame {
         usesNewYearObstacles(this._skin),
         reindeerKick,
         reindeerBite,
+        reindeerHitId,
       );
 
       // 6. Ded Moroz riding a snowboard with a staff and snow spray
@@ -2122,6 +2133,7 @@ export class RunnerGame {
         usesNewYearObstacles(this._skin),
         reindeerKick,
         reindeerBite,
+        reindeerHitId,
       );
 
       // 7. Snow spray / confetti particles

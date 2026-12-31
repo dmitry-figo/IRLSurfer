@@ -156,6 +156,18 @@ export function reindeerBlink(now: number, seed = 0): number {
 
 const BULB_COLORS = ['#fde68a', '#fca5a5', '#93c5fd', '#86efac'];
 
+/**
+ * Only the reindeer the player actually crashed into kicks and bites; every
+ * other reindeer on the scene keeps its idle grazing motion.
+ */
+export function reindeerHitMotion(
+  obstacleId: number,
+  hitObstacleId: number | null,
+  motion: number,
+): number {
+  return hitObstacleId !== null && obstacleId === hitObstacleId ? motion : 0;
+}
+
 export function drawWinterObstacles(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -168,6 +180,7 @@ export function drawWinterObstacles(
   newYearObstacles = false,
   reindeerKick = 0,
   reindeerBite = 0,
+  reindeerHitId: number | null = null,
 ): void {
   ctx.save();
   for (const obs of obstacles) {
@@ -209,8 +222,8 @@ export function drawWinterObstacles(
           s,
           now,
           reindeerBlink(now, obs.id),
-          reindeerKick,
-          reindeerBite,
+          reindeerHitMotion(obs.id, reindeerHitId, reindeerKick),
+          reindeerHitMotion(obs.id, reindeerHitId, reindeerBite),
         );
         // hint badge floats above the antlers
         const lift = Math.max(26, 74 * s);
