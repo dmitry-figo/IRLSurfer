@@ -359,6 +359,18 @@ const poseDebug =
 
   btnPause.addEventListener('click', togglePause);
 
+  // HUD pause / play button: same as P while playing; out of game it starts a
+  // fresh run (like R) instead of resuming anything.
+  game.onHudPauseClick = () => {
+    if (game.state.isGameOver) {
+      clearShopResumeTimer();
+      game.restart();
+      updatePauseButton();
+      return;
+    }
+    togglePause();
+  };
+
   // ==========================================================================
   // In-game shop «Игривый сёрфер»: entry from HUD hover or a locked skin, the
   // run is paused while shopping. From HUD the run resumes on close; from the

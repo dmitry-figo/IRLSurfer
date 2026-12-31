@@ -41,8 +41,20 @@ import {
   saveWallet,
 } from './shop';
 import {
+  drawHudPauseButton,
+  hoverHudPause,
+  hudPauseButtonRect,
+  hudPauseHintRect,
+  hudPauseHintText,
+  hudPauseMode,
+} from './hudPause';
+import {
+  drawReportShopButton,
   drawShopHoverButton,
+  hoverReportShopEntry,
   hoverShopEntry,
+  reportShopButtonRect,
+  reportShopHintRect,
   SHOP_BTN_W,
   shopButtonRect,
 } from './shopHud';
@@ -54,7 +66,15 @@ import {
   reindeerKickDue,
   snowImpactSound,
 } from './snowAudio';
-import { hudLevelSlots, hudScoreSlots, hoverSpeedHint, layoutHud, speedHintRect, speedPillRect } from './hudLayout';
+import {
+  HUD_PAUSE_SLOT_W,
+  hudLevelSlots,
+  hudScoreSlots,
+  hoverSpeedHint,
+  layoutHud,
+  speedHintRect,
+  speedPillRect,
+} from './hudLayout';
 import {
   DefeatAnimation,
   defeatAnimationFor,
@@ -1555,6 +1575,10 @@ export class RunnerGame {
   private _shopState: ShopState = loadShopState();
   /** Last drawn «В магазин» hover button rect under the coins indicator. */
   private _hudShopRect: HudRect | null = null;
+  private _reportShopRect: HudRect | null = null;
+  private _reportShopHintRect: HudRect | null = null;
+  private _hudPauseRect: HudRect | null = null;
+  private _hudPauseHintRect: HudRect | null = null;
 
   /** Called when the player enters the shop from the HUD or the skin menu. */
   onOpenShop?: (source: ShopEntrySource) => void;
@@ -1566,6 +1590,9 @@ export class RunnerGame {
   onReindeerPovStart?: () => void;
   /** Called when the reindeer-duck POV insert is over and the run resumes. */
   onReindeerPovEnd?: () => void;
+
+  /** Called when the HUD pause/play button is clicked (same as the P hotkey). */
+  onHudPauseClick?: () => void;
 
   speedMultiplier: number = 1.0;
 
@@ -1807,6 +1834,32 @@ export class RunnerGame {
           point.y <= shopRect.y + shopRect.h
         ) {
           this.onOpenShop?.('hud');
+          return;
+        }
+        // Cart button in the final report coins line (+ its hover tooltip).
+        if (
+          hoverReportShopEntry(
+            this._reportShopRect,
+            this._reportShopHintRect,
+            point.x,
+            point.y,
+          )
+        ) {
+          this.onOpenShop?.('gameOver');
+          return;
+        }
+        // HUD pause / play button (same slot, two states).
+        if (
+          this._hudPauseRect !== null &&
+          this._hudPauseHintRect !== null &&
+          hoverHudPause(
+            this._hudPauseRect,
+            this._hudPauseHintRect,
+            point.x,
+            point.y,
+          )
+        ) {
+          this.onHudPauseClick?.();
           return;
         }
       }
@@ -2212,6 +2265,8 @@ export class RunnerGame {
 
     // 8. Sunset Run Summary Overlay (shown only after the defeat pause).
     // Drawn before the HUD so the final report never dims the scoreboard.
+    this._reportShopRect = null;
+    this._reportShopHintRect = null;
     if (this.state.isGameOver && showsScorePanel(this.state.defeatElapsed)) {
       this.drawGameOver(ctx, w, h);
     }
@@ -3742,6 +3797,7 @@ export class RunnerGame {
       bestW: bestWidth,
       comboTextW,
       cruiseTextW: speedReserveW,
+      pauseBtnSlotW: HUD_PAUSE_SLOT_W,
     });
 
     // Collectible surfcoins / wallet (placed past score)
@@ -3846,6 +3902,22 @@ export class RunnerGame {
     ctx.fillStyle = '#fed7aa';
     ctx.textAlign = 'right';
     ctx.fillText(bestText, bestX, hudY + 31);
+
+    // Pause / play button at the right end of the HUD bar: pause bars while
+    // playing, play triangle on pause or out of game; hint shows on hover.
+    const pauseMode = hudPauseMode(this.state.isPaused, this.state.isGameOver);
+    const pauseBtn = hudPauseButtonRect(hudX, hudY, hudW);
+    const pauseHintText = hudPauseHintText(pauseMode);
+    const pauseHint = hudPauseHintRect(pauseBtn, hudX, hudW, pauseHintText);
+    this._hudPauseRect = pauseBtn;
+    this._hudPauseHintRect = pauseHint;
+    const pauseHovered =
+      this._hudPointer !== null &&
+      hoverHudPause(pauseBtn, pauseHint, this._hudPointer.x, this._hudPointer.y);
+    drawHudPauseButton(ctx, pauseBtn, pauseHint, pauseMode, pauseHintText, pauseHovered);
+    ctx.font = mainFont;
+    ctx.fillStyle = '#f8fafc';
+    ctx.textAlign = 'left';
 
     // Dynamic Swell Streak Pill Badge (reserved center slot, never hidden by digits)
     if (this.state.combo >= 1 && !this.state.isHoverboardActive && layout.combo.w > 0) {
@@ -3973,19 +4045,35 @@ export class RunnerGame {
     ctx.stroke();
 
     // Run Summary Grid with refined coastal typography
+    const statFont = '600 16px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '600 16px "Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.font = statFont;
     ctx.fillText(t('gameOver.finalScore', { score: Math.floor(this.state.score / 100) }), w / 2, cardY + 115);
-    ctx.fillText(t('gameOver.starfish', { coins: this.state.coins }), w / 2, cardY + 155);
+    const coinsLine = t('gameOver.starfish', { coins: this.state.coins });
+    ctx.fillText(coinsLine, w / 2, cardY + 155);
+
+    // Cart shop button right after the coins amount; its hint shows on hover.
+    const coinsTextW = ctx.measureText ? ctx.measureText(coinsLine).width : 280;
+    const shopBtnRect = reportShopButtonRect(w / 2, coinsTextW, cardY + 155);
+    const shopHintRect = reportShopHintRect(shopBtnRect, cardX, cardW);
+    this._reportShopRect = shopBtnRect;
+    this._reportShopHintRect = shopHintRect;
+    const reportShopHovered =
+      this._hudPointer !== null &&
+      hoverReportShopEntry(shopBtnRect, shopHintRect, this._hudPointer.x, this._hudPointer.y);
+    drawReportShopButton(ctx, shopBtnRect, shopHintRect, reportShopHovered);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = statFont;
     ctx.fillText(
       t('gameOver.maxCombo', {
         prizes: COIN_TRAIL_SIZE,
         trails: this.state.maxCombo,
       }),
       w / 2,
-      cardY + 195,
+      cardY + 205,
     );
-    ctx.fillText(t('gameOver.obstacles', { count: this.state.obstaclesCleared }), w / 2, cardY + 235);
+    ctx.fillText(t('gameOver.obstacles', { count: this.state.obstaclesCleared }), w / 2, cardY + 240);
     ctx.fillText(
       t('gameOver.leapsTucks', { jumps: this.state.jumpsPerformed, ducks: this.state.ducksPerformed }),
       w / 2,

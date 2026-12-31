@@ -12,6 +12,9 @@
 export const HUD_COMBO_FONT = 12;
 export const HUD_COMBO_MIN_FONT = 9;
 export const HUD_CRUISE_W = 54;
+/** Width reserved at the right end of the HUD bar for the pause/play button. */
+export const HUD_PAUSE_SLOT_W = 34;
+
 export const HUD_COMBO_MIN_W = 78;
 export const HUD_COMBO_MAX_W = 112;
 /** Score width is reserved for at least this many digits so the bar never jumps. */
@@ -47,6 +50,8 @@ export interface HudLayoutInput {
   comboTextW: number;
   /** Measured width of the speed pill content (icon + widest caption). */
   cruiseTextW?: number;
+  /** Width reserved at the right end of the bar for the pause/play button. */
+  pauseBtnSlotW?: number;
 }
 
 export interface HudLayout {
@@ -73,7 +78,7 @@ export function layoutHud(input: HudLayoutInput): HudLayout {
 
   const cruiseW =
     input.cruiseTextW !== undefined ? hudCruiseWidth(input.cruiseTextW) : HUD_CRUISE_W;
-  const cruiseX = input.hudX + input.hudW - cruiseW - 12;
+  const cruiseX = input.hudX + input.hudW - cruiseW - 12 - (input.pauseBtnSlotW ?? 0);
   const bestX = cruiseX - 12;
 
   const centerStart = levelX + levelW + 10;

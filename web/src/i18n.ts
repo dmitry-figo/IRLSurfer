@@ -333,6 +333,8 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
   // --- Game canvas HUD ----------------------------------------------------
   'hud.skin': { ru: 'Скин', en: 'Skin' },
   'hud.score': { ru: 'СЧЁТ: {score}', en: 'SCORE: {score}' },
+  'hud.pauseHint': { ru: 'Приостановить', en: 'Pause' },
+  'hud.playHint': { ru: 'Играть', en: 'Play' },
   'hud.prizes': { ru: '★ МОНЕТ: {coins}', en: '★ COINS: {coins}' },
   'hud.level': { ru: '⚡ УРОВЕНЬ: {level}', en: '⚡ LEVEL: {level}' },
   'hud.best': { ru: 'РЕКОРД: {best}', en: 'BEST: {best}' },
@@ -364,6 +366,11 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
   'gameOver.maxCombo': { ru: 'Макс. серия: {prizes}x{trails}', en: 'Max swell streak: {prizes}x{trails}' },
   'gameOver.obstacles': { ru: 'Препятствий пройдено: {count}', en: 'Obstacles cleared: {count}' },
   'gameOver.leapsTucks': { ru: 'Прыжков / нырков: {jumps} / {ducks}', en: 'Leaps / tucks: {jumps} / {ducks}' },
+  'gameOver.shopBtn': { ru: '🛒', en: '🛒' },
+  'gameOver.shopHint': {
+    ru: 'Срочно в магазин за покупками!',
+    en: 'Urgent shopping trip!',
+  },
   'gameOver.replay': {
     ru: 'Нажмите пробел или прыгните, чтобы начать',
     en: 'Press space or jump to catch the next wave',

@@ -17,7 +17,7 @@ export const FIRST_LAUNCH_KEY = 'irlsurfer_first_launch';
 
 export type ShopStatus = 'unowned' | 'bought' | 'gifted';
 
-export type ShopEntrySource = 'hud' | 'skinMenu';
+export type ShopEntrySource = 'hud' | 'skinMenu' | 'gameOver';
 
 export interface ShopItemDef {
   skin: Skin;
@@ -325,6 +325,10 @@ export function shopReturnPlan(
   source: ShopEntrySource,
   purchased: Skin | null,
 ): ShopReturnPlan {
+  if (source === 'gameOver') {
+    // The run is already over: apply a bought skin and return to the summary.
+    return { applySkin: purchased, resume: 'none', resumeDelayMs: 0, reopenSkinMenu: false };
+  }
   if (purchased) {
     return {
       applySkin: purchased,
