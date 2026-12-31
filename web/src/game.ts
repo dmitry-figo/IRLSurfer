@@ -183,6 +183,8 @@ export class GameState {
   isJumping: boolean = false;
   jumpY: number = 0; // 0 to 1 elevation
   jumpVelocity: number = 0;
+  /** Bonk: descending contact with a hurdle holds the descent at its top. */
+  bonkHold: boolean = false;
 
   // Duck movement (Surf Tuck)
   isDucking: boolean = false;
@@ -225,8 +227,15 @@ export class GameState {
   private _wasPaused = false;
 
   // Constants
-  readonly JUMP_INITIAL_VELOCITY = 2.4;
+  // Apex height = v0^2 / (2|g|): v0 = 2.4 * sqrt(1.1) gives +10% height over
+  // the original 2.4 / 6.5 tuning while keeping gravity (and thus the feel).
+  readonly JUMP_INITIAL_VELOCITY = 2.4 * Math.sqrt(1.1);
   readonly GRAVITY = -6.5;
+  /** Height above which a hurdle is cleared (bonk holds the descent here). */
+  readonly JUMP_CLEAR_HEIGHT = 0.22;
+  /** Obstacle collision zone in depth Z (narrowed for fairer timing). */
+  readonly COLLISION_Z_MIN = 0.86;
+  readonly COLLISION_Z_MAX = 0.95;
   readonly DUCK_DURATION = 0.8;
   readonly HOVERBOARD_DURATION = 10.0;
   readonly LERP_SPEED = 14.0;
@@ -318,6 +327,7 @@ export class GameState {
     this.isJumping = false;
     this.jumpY = 0;
     this.jumpVelocity = 0;
+    this.bonkHold = false;
     this.isDucking = false;
     this.duckTimer = 0;
     this.isHoverboardActive = false;
@@ -363,6 +373,7 @@ export class GameState {
       this.isJumping = true;
       this.isDucking = false;
       this.duckTimer = 0;
+      this.bonkHold = false;
       this.jumpVelocity = this.JUMP_INITIAL_VELOCITY;
     }
   }
@@ -559,12 +570,17 @@ export class GameState {
 
     // 2. Vertical Jump Physics
     if (this.isJumping) {
-      this.jumpY += this.jumpVelocity * clampedDt;
-      this.jumpVelocity += this.GRAVITY * clampedDt;
-      if (this.jumpY <= 0) {
-        this.jumpY = 0;
+      if (this.bonkHold) {
+        // Bonk: the board rests on the hurdle top, descent is suspended.
         this.jumpVelocity = 0;
-        this.isJumping = false;
+      } else {
+        this.jumpY += this.jumpVelocity * clampedDt;
+        this.jumpVelocity += this.GRAVITY * clampedDt;
+        if (this.jumpY <= 0) {
+          this.jumpY = 0;
+          this.jumpVelocity = 0;
+          this.isJumping = false;
+        }
       }
     }
 
@@ -611,13 +627,14 @@ export class GameState {
     let clearedMessageKey: string | null = null;
     let clearedMessageColor = '#ffffff';
     let reindeerPovStarted = false;
+    let bonkSupport = false;
 
     for (let i = this.obstacles.length - 1; i >= 0; i--) {
       const obs = this.obstacles[i];
       obs.z += clampedDt * (0.45 + this.speed * 0.4) * this.speedMultiplier;
 
-      // Check collision zone (player is at z around 0.82 - 0.96)
-      if (!obs.cleared && obs.z >= 0.82 && obs.z <= 0.96) {
+      // Check collision zone (player is at z = 0.88, corridor 0.86 - 0.95)
+      if (!obs.cleared && obs.z >= this.COLLISION_Z_MIN && obs.z <= this.COLLISION_Z_MAX) {
         const laneDist = Math.abs(this.currentLaneX - obs.lane);
         if (laneDist < 0.55) {
           let hit = false;
@@ -628,11 +645,27 @@ export class GameState {
                 hit = true;
               }
               break;
-            case ObstacleType.LOW_HURDLE:
-              if (!this.isJumping || this.jumpY < 0.22) {
+            case ObstacleType.LOW_HURDLE: {
+              // Descending contact (or already held) is a soft "bonk":
+              // no hit, the descent is suspended at the clearance height
+              // until the hurdle leaves the collision zone.
+              const descending = this.jumpVelocity < 0 || this.bonkHold;
+              if (!this.isJumping) {
                 hit = true;
+              } else if (this.jumpY < this.JUMP_CLEAR_HEIGHT) {
+                if (descending) {
+                  bonkSupport = true;
+                  this.jumpY = this.JUMP_CLEAR_HEIGHT;
+                  this.jumpVelocity = 0;
+                } else {
+                  hit = true; // still rising: late jump
+                }
+              } else if (descending && this.jumpY <= this.JUMP_CLEAR_HEIGHT + 1e-9) {
+                // Already resting on the hurdle top from a previous bonk frame.
+                bonkSupport = true;
               }
               break;
+            }
             case ObstacleType.TALL_BLOCK:
               hit = true;
               break;
@@ -732,6 +765,8 @@ export class GameState {
         16,
       );
     }
+
+    this.bonkHold = bonkSupport && this.isJumping;
 
     // 11. Update Coins (Golden Starfish)
     let coinCollected = false;
