@@ -266,6 +266,10 @@ main.arcade-stage {
   object-fit: fill;
   cursor: pointer;
   background-color: #030810;
+  /* Touch swipes on the playfield must not scroll/zoom the page */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* ==========================================================================
@@ -1141,6 +1145,13 @@ button.btn {
 .gesture-desc {
   display: block;
   font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.drawer-note {
+  margin: 10px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
   color: var(--text-muted);
 }
 

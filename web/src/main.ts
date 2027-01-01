@@ -22,6 +22,11 @@ import { Landmark } from './landmarks';
 import { getLang, toggleLang, t } from './i18n';
 import { applyTranslations } from './i18n-dom';
 import { createShopModal } from './shopModal';
+import { attachSwipeInput } from './swipeDom';
+import {
+  createBerries3D,
+  type Berries3DController,
+} from '../minigames/berries3d/berries3d';
 import { shopReturnPlan } from './shop';
 import {
   decideMasterclassAction,
@@ -400,6 +405,49 @@ const poseDebug =
   /** Pending delayed unpause after a purchase (2 s so the new skin is seen). */
   let shopResumeTimer: number | null = null;
   let purchasedSkin: Skin | null = null;
+  let berries3d: Berries3DController | null = null;
+
+  /** Lazily build the «Ягодки-3D» mini-game around the shared camera/wallet. */
+  function getBerries3D(): Berries3DController {
+    if (berries3d) return berries3d;
+    berries3d = createBerries3D({
+      doc: document,
+      video,
+      ensureCamera: async () => {
+        if (isWebcamRunning) return true;
+        await startCameraTracking({ keepStage: true });
+        return isWebcamRunning;
+      },
+      beginSquats: () => {
+        clearShopResumeTimer();
+        autoPausedForPose = false;
+        game.state.isPaused = true;
+        detector.recalibrate();
+        duckGate.reset();
+        if (detector.state === DetectorState.PAUSED) detector.resume();
+        updatePauseButton();
+      },
+      endSquats: () => {
+        duckGate.reset();
+        // Caller context (shop) keeps the run paused and the detector off.
+        if (shopModal.isOpen() || !btnModeWebcam.classList.contains('active')) {
+          detector.pause();
+        } else if (game.state.isPaused) {
+          detector.pause();
+        }
+        updatePauseButton();
+      },
+      onCoinsChanged: () => {
+        game.refreshShopState();
+        if (shopModal.isOpen()) shopModal.refresh();
+      },
+      onClosed: () => {
+        game.refreshShopState();
+        if (shopModal.isOpen()) shopModal.refresh();
+      },
+    });
+    return berries3d;
+  }
 
   function clearShopResumeTimer(): void {
     if (shopResumeTimer !== null) {
@@ -442,6 +490,15 @@ const poseDebug =
     onPurchase: (skin) => {
       purchasedSkin = skin;
       game.refreshShopState();
+    },
+    onOpenMinigame: () => {
+      void getBerries3D().open({
+        from: 'shop',
+        onReturn: () => {
+          // Returned into the shop: its wallet may have grown while away.
+          shopModal.refresh();
+        },
+      });
     },
   });
   game.onOpenShop = (source) => shopModal.open(source);
@@ -494,7 +551,7 @@ const poseDebug =
   let masterclassEnabled = false;
   let masterclassFrame: number | null = null;
 
-  const MASTERCLASS_KEYS: Record<MasterclassCommand, { code: string; key: string }> = {
+  const CONTROL_KEYS: Record<MasterclassCommand, { code: string; key: string }> = {
     left: { code: 'ArrowLeft', key: 'ArrowLeft' },
     right: { code: 'ArrowRight', key: 'ArrowRight' },
     jump: { code: 'Space', key: ' ' },
@@ -506,6 +563,23 @@ const poseDebug =
     window.dispatchEvent(new KeyboardEvent('keydown', init));
     window.dispatchEvent(new KeyboardEvent('keyup', init));
   }
+
+  // Touch/pen swipes on the game canvas drive the same control keys as the
+  // keyboard and Masterclass. Hoverboard (multi-touch) is in the backlog.
+  attachSwipeInput({
+    target: gameCanvas,
+    isEnabled: () =>
+      currentStage === 'game' &&
+      !game.state.isGameOver &&
+      !shopModal.isOpen() &&
+      !berries3d?.isOpen() &&
+      !controlsDrawer?.classList.contains('open'),
+    isBlockedPoint: (x, y) => game.isHudControlAt(x, y),
+    onCommand: (command) => {
+      const key = CONTROL_KEYS[command];
+      pressControlKey(key.code, key.key);
+    },
+  });
 
   function updateMasterclassButton(): void {
     if (!btnMasterclass) return;
@@ -520,7 +594,7 @@ const poseDebug =
     }
     const command = decideMasterclassAction(masterclassSnapshot(game.state));
     if (command) {
-      const key = MASTERCLASS_KEYS[command];
+      const key = CONTROL_KEYS[command];
       pressControlKey(key.code, key.key);
     }
     masterclassFrame = requestAnimationFrame(masterclassTick);
@@ -723,6 +797,15 @@ const poseDebug =
     ) {
       return;
     }
+    // The «Ягодки-3D» overlay owns the keyboard: Esc closes it, nothing leaks
+    // into the paused game underneath.
+    if (berries3d?.isOpen()) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        berries3d.close();
+      }
+      return;
+    }
     // The shop modal owns the keyboard: only Esc closes it.
     if (shopModal.isOpen() && e.key !== 'Escape') {
       return;
@@ -778,6 +861,7 @@ const poseDebug =
     updatePauseButton();
     updateMuteButton();
     shopModal.render();
+    berries3d?.refreshTexts();
     lastBadgeKey = '';
     updateDistanceBadge();
   }
@@ -805,7 +889,7 @@ const poseDebug =
   }
 
   // Camera tracking loop
-  async function startCameraTracking(): Promise<void> {
+  async function startCameraTracking(options: { keepStage?: boolean } = {}): Promise<void> {
     try {
       cameraPrompt.innerHTML = `<p>${t('cam.init')}</p>`;
       cameraPrompt.classList.remove('hidden');
@@ -863,13 +947,17 @@ const poseDebug =
           </div>
         </div>
       `;
-      document.getElementById('btnRetryCam')?.addEventListener('click', startCameraTracking);
+      document.getElementById('btnRetryCam')?.addEventListener('click', () => {
+        void startCameraTracking();
+      });
       document.getElementById('btnFallbackKeyboard')?.addEventListener('click', () => setMode('keyboard'));
       // Camera refused/unavailable: automatically hand over to the game canvas
       const errName = err instanceof DOMException ? err.name : '';
       const denied =
         errName === 'NotAllowedError' || errName === 'PermissionDeniedError';
-      goToStage(denied ? 'cameraDenied' : 'cameraError');
+      if (!options.keepStage) {
+        goToStage(denied ? 'cameraDenied' : 'cameraError');
+      }
       setMode('keyboard');
     }
   }
@@ -915,51 +1003,73 @@ const poseDebug =
       // A jump's half-crouch arrives as DUCK; only a real (deep) tuck is passed
       // on (see duckGate.ts).
       const events = duckGate.push(rawEvents, now, detector.lastDy);
-      if (wasCalibrating && detector.state === DetectorState.ACTIVE) {
-        // Calibration finished: move on to the game canvas automatically
-        goToStage('calibrationDone');
-      }
-      procMs = poseDebug ? performance.now() - tProc : 0;
-      const tUi = poseDebug ? performance.now() : 0;
-      updateDistanceBadge();
-      uiMs = poseDebug ? performance.now() - tUi : 0;
-      for (const ev of events) {
-        hud.showGestureBanner(ev);
-        if (poseDebug) {
-          console.info(
-            `[ev] ${ev} dx=${detector.lastDx.toFixed(2)} dy=${detector.lastDy.toFixed(2)} vel=${detector.lastVelY.toFixed(2)} lane=${detector.currentLane} t=${frame.timestamp.toFixed(2)}`,
-          );
+      if (berries3d?.isOpen()) {
+        // Mini-game mode: the camera feed feeds squats, not the runner.
+        berries3d.handlePose({
+          events,
+          dy: detector.lastDy,
+          poseValid: frame.isValid(detector.config.min_visibility),
+          calibrating: detector.state === DetectorState.CALIBRATING,
+          duckPending: duckGate.pending,
+          nowMs: now,
+        });
+      } else {
+        if (wasCalibrating && detector.state === DetectorState.ACTIVE) {
+          // Calibration finished: move on to the game canvas automatically
+          goToStage('calibrationDone');
         }
+        procMs = poseDebug ? performance.now() - tProc : 0;
+        const tUi = poseDebug ? performance.now() : 0;
+        updateDistanceBadge();
+        uiMs = poseDebug ? performance.now() - tUi : 0;
+        for (const ev of events) {
+          hud.showGestureBanner(ev);
+          if (poseDebug) {
+            console.info(
+              `[ev] ${ev} dx=${detector.lastDx.toFixed(2)} dy=${detector.lastDy.toFixed(2)} vel=${detector.lastVelY.toFixed(2)} lane=${detector.currentLane} t=${frame.timestamp.toFixed(2)}`,
+            );
+          }
 
-        switch (ev) {
-          case GestureEvent.LANE_LEFT:
-            game.state.moveLeft();
-            game.playCarveSound();
-            break;
-          case GestureEvent.LANE_RIGHT:
-            game.state.moveRight();
-            game.playCarveSound();
-            break;
-          case GestureEvent.JUMP:
-            game.state.jump();
-            game.sounds.playJump();
-            break;
-          case GestureEvent.DUCK:
-            game.state.duck();
-            game.sounds.playDuck();
-            break;
-          case GestureEvent.HOVERBOARD:
-            game.state.activateHoverboard();
-            break;
+          switch (ev) {
+            case GestureEvent.LANE_LEFT:
+              game.state.moveLeft();
+              game.playCarveSound();
+              break;
+            case GestureEvent.LANE_RIGHT:
+              game.state.moveRight();
+              game.playCarveSound();
+              break;
+            case GestureEvent.JUMP:
+              game.state.jump();
+              game.sounds.playJump();
+              break;
+            case GestureEvent.DUCK:
+              game.state.duck();
+              game.sounds.playDuck();
+              break;
+            case GestureEvent.HOVERBOARD:
+              game.state.activateHoverboard();
+              break;
+          }
         }
       }
+    } else if (berries3d?.isOpen()) {
+      // No usable pose this frame: still drive the mini-game hints.
+      berries3d.handlePose({
+        events: [],
+        dy: 0,
+        poseValid: false,
+        calibrating: detector.state === DetectorState.CALIBRATING,
+        duckPending: duckGate.pending,
+        nowMs: now,
+      });
     }
 
     if (updated) lastLandmarks = rawLandmarks;
 
     // "No pose" state: pause the game and show the hint instead of running
     // blind (journal: minutes of hVis=0.00 with the game silently continuing).
-    if (detector.state === DetectorState.ACTIVE && btnModeWebcam.classList.contains('active')) {
+    if (detector.state === DetectorState.ACTIVE && btnModeWebcam.classList.contains('active') && !berries3d?.isOpen()) {
       const poseValid = !!frame && frame.isValid(detector.config.min_visibility);
       if (poseValid) {
         poseLostSince = null;

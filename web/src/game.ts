@@ -1620,6 +1620,44 @@ export class RunnerGame {
     if (this._animationFrameId !== null) this.render();
   }
 
+  /**
+   * True when a client-space point lands on an interactive on-canvas HUD
+   * control (skin menu, shop entry, pause button). Touch swipes starting
+   * there are treated as taps/clicks rather than gameplay gestures.
+   */
+  isHudControlAt(clientX: number, clientY: number): boolean {
+    const point = this.canvasPoint({ clientX, clientY });
+    if (!point) return true;
+    const hit = hitSkinMenu(skinMenuLayout(), point.x, point.y);
+    if (hit?.kind === 'button' || hit?.kind === 'item') return true;
+    if (this._skinMenuOpen) return true;
+    const shopRect = this._hudShopRect;
+    if (
+      shopRect &&
+      point.x >= shopRect.x &&
+      point.x <= shopRect.x + shopRect.w &&
+      point.y >= shopRect.y &&
+      point.y <= shopRect.y + shopRect.h
+    ) {
+      return true;
+    }
+    if (
+      this._reportShopRect &&
+      this._reportShopHintRect &&
+      hoverReportShopEntry(this._reportShopRect, this._reportShopHintRect, point.x, point.y)
+    ) {
+      return true;
+    }
+    if (
+      this._hudPauseRect !== null &&
+      this._hudPauseHintRect !== null &&
+      hoverHudPause(this._hudPauseRect, this._hudPauseHintRect, point.x, point.y)
+    ) {
+      return true;
+    }
+    return false;
+  }
+
   /** Reloads shop ownership/wallet from storage and syncs the HUD wallet. */
   refreshShopState(): void {
     this._shopState = loadShopState();
@@ -1779,8 +1817,8 @@ export class RunnerGame {
     });
   }
 
-  /** Convert a pointer event to virtual-canvas coordinates (800x600). */
-  private canvasPoint(ev: MouseEvent): { x: number; y: number } | null {
+  /** Convert a pointer position to virtual-canvas coordinates (800x600). */
+  private canvasPoint(ev: { clientX: number; clientY: number }): { x: number; y: number } | null {
     const rect =
       typeof this.canvas.getBoundingClientRect === 'function'
         ? this.canvas.getBoundingClientRect()

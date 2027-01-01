@@ -262,6 +262,26 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
     ru: 'Сведите оба запястья вместе и удерживайте 0.3 с, чтобы включить щит.',
     en: 'Bring both wrists together and hold 0.3s to activate the shield.',
   },
+  'drawer.swipeTitle': { ru: 'Свайпы (сенсорные экраны и планшеты)', en: 'Swipes (Touch Screens & Tablets)' },
+  'swipe.leftRight': { ru: 'Свайп влево / вправо', en: 'Swipe Left / Right' },
+  'swipe.leftRightLong': {
+    ru: 'Смена полосы движения — как стрелки ← → на клавиатуре.',
+    en: 'Change lane — works like the left/right arrow keys.',
+  },
+  'swipe.jump': { ru: 'Свайп вверх', en: 'Swipe Up' },
+  'swipe.jumpLong': {
+    ru: 'Прыжок через низкое препятствие.',
+    en: 'Jump over a low obstacle.',
+  },
+  'swipe.duck': { ru: 'Свайп вниз', en: 'Swipe Down' },
+  'swipe.duckLong': {
+    ru: 'Подкат под высоким препятствием.',
+    en: 'Duck under a high obstacle.',
+  },
+  'swipe.note': {
+    ru: 'Свайпы работают по игровому полю; тапы по кнопкам HUD (магазин, пауза, скины) остаются обычными нажатиями.',
+    en: 'Swipes work on the playfield; taps on HUD buttons (shop, pause, skins) stay normal taps.',
+  },
   'drawer.hotkeysTitle': { ru: 'Основные горячие клавиши', en: 'Master Keyboard Hotkeys' },
   'hotkey.pause': { ru: 'Пауза или продолжение игры', en: 'Pause or resume gameplay session' },
   'hotkey.restart': { ru: 'Мгновенный перезапуск игры', en: 'Instant session restart' },

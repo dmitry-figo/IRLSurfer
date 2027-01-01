@@ -9,6 +9,7 @@
 
 import { getLang, t } from './i18n';
 import { drawHatIcon } from './skinMenu';
+import { createBerriesShopCard } from '../minigames/berries3d/shopCard';
 import { Skin } from './skins';
 import {
   SHOP_CATALOG,
@@ -28,6 +29,8 @@ export interface ShopModalHandlers {
   onOpen?: (source: ShopEntrySource) => void;
   onClose?: (source: ShopEntrySource) => void;
   onPurchase?: (skin: Skin) => void;
+  /** Enter the «Ягодки-3D» mini-game from its promo card. */
+  onOpenMinigame?: () => void;
 }
 
 export interface ShopModal {
@@ -36,6 +39,8 @@ export interface ShopModal {
   open(source: ShopEntrySource): void;
   close(): void;
   render(): void;
+  /** Re-read the shared wallet/ownership and rebuild the cards. */
+  refresh(): void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -154,6 +159,11 @@ export function createShopModal(
     for (const def of SHOP_CATALOG) {
       cardsEl.appendChild(buildCard(def));
     }
+    cardsEl.appendChild(
+      createBerriesShopCard(doc, {
+        onOpen: () => handlers.onOpenMinigame?.(),
+      }),
+    );
   }
 
   function openModal(source: ShopEntrySource): void {
@@ -196,11 +206,17 @@ export function createShopModal(
   backBtn?.addEventListener('click', closeModal);
   backdrop?.addEventListener('click', closeModal);
 
+  function refresh(): void {
+    state = loadShopState();
+    render();
+  }
+
   return {
     isOpen: () => open,
     source: () => entrySource,
     open: openModal,
     close: closeModal,
     render,
+    refresh,
   };
 }
