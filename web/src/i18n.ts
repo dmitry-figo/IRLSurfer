@@ -120,6 +120,12 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
   'dock.muteOnAria': { ru: 'Выключить звук (Клавиша: M)', en: 'Mute audio (Shortcut: M)' },
   'dock.muteOffTitle': { ru: 'Включить звук [M]', en: 'Unmute audio [M]' },
   'dock.muteOffAria': { ru: 'Включить звук (Клавиша: M)', en: 'Unmute audio (Shortcut: M)' },
+  'dock.masterclass': { ru: 'Мастеркласс', en: 'Masterclass' },
+  'dock.masterclassTitle': { ru: 'Мастеркласс', en: 'Masterclass' },
+  'dock.masterclassAria': {
+    ru: 'Мастеркласс — авто-пилот: выживает и собирает награды',
+    en: 'Masterclass — auto-pilot: survives and collects prizes',
+  },
   'dock.modeAria': { ru: 'Переключатель режима ввода', en: 'Input Mode Switcher' },
   'dock.keys': { ru: 'Клавиши', en: 'Keys' },
   'dock.keysTitle': { ru: 'Игра с клавиатуры, стрелки [1]', en: 'Play with keyboard arrow keys [1]' },

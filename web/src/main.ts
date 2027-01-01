@@ -23,6 +23,11 @@ import { getLang, toggleLang, t } from './i18n';
 import { applyTranslations } from './i18n-dom';
 import { createShopModal } from './shopModal';
 import { shopReturnPlan } from './shop';
+import {
+  decideMasterclassAction,
+  masterclassSnapshot,
+  type MasterclassCommand,
+} from './masterclass';
 import type { Skin } from './skins';
 import {
   Stage,
@@ -80,6 +85,7 @@ const poseDebug =
     'toggleAutoFullscreen',
   ) as HTMLButtonElement | null;
   const btnLang = document.getElementById('btnLang') as HTMLButtonElement | null;
+  const btnMasterclass = document.getElementById('btnMasterclass') as HTMLButtonElement | null;
 
   // Initialize Game Runner (started only when the game stage is reached)
   const game = new GameRunner(gameCanvas);
@@ -478,6 +484,60 @@ const poseDebug =
     game.restart();
     updatePauseButton();
   });
+
+  // ==========================================================================
+  // «Мастеркласс»: auto-pilot. It observes the live game state mutations (PC
+  // lanes, speed, positions of spawned obstacles and prizes), picks the most
+  // profitable safe path to survive AND earn, and synthesizes real control
+  // key presses that travel the normal keyboard input path.
+  // ==========================================================================
+  let masterclassEnabled = false;
+  let masterclassFrame: number | null = null;
+
+  const MASTERCLASS_KEYS: Record<MasterclassCommand, { code: string; key: string }> = {
+    left: { code: 'ArrowLeft', key: 'ArrowLeft' },
+    right: { code: 'ArrowRight', key: 'ArrowRight' },
+    jump: { code: 'Space', key: ' ' },
+    duck: { code: 'ArrowDown', key: 'ArrowDown' },
+  };
+
+  function pressControlKey(code: string, key: string): void {
+    const init = { code, key, bubbles: true, cancelable: true };
+    window.dispatchEvent(new KeyboardEvent('keydown', init));
+    window.dispatchEvent(new KeyboardEvent('keyup', init));
+  }
+
+  function updateMasterclassButton(): void {
+    if (!btnMasterclass) return;
+    btnMasterclass.classList.toggle('active', masterclassEnabled);
+    btnMasterclass.setAttribute('aria-pressed', masterclassEnabled ? 'true' : 'false');
+  }
+
+  function masterclassTick(): void {
+    if (!masterclassEnabled) {
+      masterclassFrame = null;
+      return;
+    }
+    const command = decideMasterclassAction(masterclassSnapshot(game.state));
+    if (command) {
+      const key = MASTERCLASS_KEYS[command];
+      pressControlKey(key.code, key.key);
+    }
+    masterclassFrame = requestAnimationFrame(masterclassTick);
+  }
+
+  function setMasterclass(enabled: boolean): void {
+    masterclassEnabled = enabled;
+    updateMasterclassButton();
+    if (enabled && masterclassFrame === null) {
+      masterclassFrame = requestAnimationFrame(masterclassTick);
+    }
+  }
+
+  btnMasterclass?.addEventListener('click', () => {
+    setMasterclass(!masterclassEnabled);
+  });
+  updateMasterclassButton();
 
   // Web Audio autoplay unlock on first user interaction
   const unlockAudio = () => {
