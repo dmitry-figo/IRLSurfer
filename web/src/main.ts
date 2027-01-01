@@ -23,6 +23,7 @@ import { getLang, toggleLang, t } from './i18n';
 import { applyTranslations } from './i18n-dom';
 import { createShopModal } from './shopModal';
 import { attachSwipeInput } from './swipeDom';
+import { ScreenWakeKeeper } from './wakeLock';
 import {
   createBerries3D,
   type Berries3DController,
@@ -299,6 +300,7 @@ const poseDebug =
     } else {
       applyFullscreenDomState(autoFullscreen);
     }
+    syncWakeLock();
   }
 
   btnFullscreen?.addEventListener('click', toggleFullscreen);
@@ -366,6 +368,7 @@ const poseDebug =
       }
     }
     updatePauseButton();
+    syncWakeLock();
   }
 
   btnPause.addEventListener('click', togglePause);
@@ -611,12 +614,42 @@ const poseDebug =
     if (enabled && masterclassFrame === null) {
       masterclassFrame = requestAnimationFrame(masterclassTick);
     }
+    syncWakeLock();
   }
 
   btnMasterclass?.addEventListener('click', () => {
     setMasterclass(!masterclassEnabled);
   });
   updateMasterclassButton();
+
+  // ==========================================================================
+  // Screen Wake Lock: an active live run or Masterclass must not let the
+  // display sleep. Paused, game over, other stages and a hidden tab release
+  // the lock; returning to the tab re-acquires it on the next sync.
+  // ==========================================================================
+  const wakeKeeper = new ScreenWakeKeeper({
+    isSupported: () =>
+      typeof navigator !== 'undefined' &&
+      typeof navigator.wakeLock?.request === 'function',
+    request: () => navigator.wakeLock.request('screen'),
+  });
+
+  function shouldKeepScreenAwake(): boolean {
+    if (currentStage !== 'game') return false;
+    if (document.visibilityState === 'hidden') return false;
+    if (masterclassEnabled) return true;
+    return !game.state.isPaused && !game.state.isGameOver;
+  }
+
+  function syncWakeLock(): void {
+    void wakeKeeper.setWanted(shouldKeepScreenAwake());
+  }
+
+  document.addEventListener('visibilitychange', syncWakeLock);
+  // Deep game-loop transitions (cutscenes, game over, shop auto-pause) are
+  // polled cheaply: setWanted is idempotent and keeps one lock at most.
+  window.setInterval(syncWakeLock, 1000);
+  syncWakeLock();
 
   // Web Audio autoplay unlock on first user interaction
   const unlockAudio = () => {
