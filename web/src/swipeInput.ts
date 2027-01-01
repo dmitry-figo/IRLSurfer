@@ -1,12 +1,15 @@
 /**
  * Pure swipe-gesture recognition for touch/pen screens (no DOM).
  *
- * Maps a single-finger swipe on the game canvas to the four gameplay
- * commands the keyboard already produces:
+ * Maps a single-finger swipe on the game canvas to the gameplay commands the
+ * keyboard already produces:
  *   swipe left  → moveLeft
  *   swipe right → moveRight
  *   swipe up    → jump
  *   swipe down  → duck
+ * A diagonal swipe (neither axis dominates, both clear the threshold) fires a
+ * paired event: the horizontal command plus the perpendicular vertical one,
+ * e.g. up-left → moveLeft + jump. A long swipe repeats its command(s) twice.
  *
  * Taps (short movement) return null so normal canvas clicks (HUD shop, pause,
  * skin menu, restart on the report) keep working. A second finger joining the
@@ -15,9 +18,11 @@
 
 export type SwipeCommand = 'left' | 'right' | 'jump' | 'duck';
 
-/** One recognized swipe: command plus how many times it repeats (1 or 2). */
+/** One recognized swipe: command(s) plus how many times they repeat (1 or 2). */
 export interface SwipeGesture {
   command: SwipeCommand;
+  /** Perpendicular command of a diagonal swipe (horizontal goes first). */
+  diagonal?: SwipeCommand;
   /** 1 for a normal swipe, 2 for a long swipe (acts as two swipes in a row). */
   count: 1 | 2;
 }
@@ -83,13 +88,24 @@ export function classifySwipeGesture(
 
   const adx = Math.abs(dx);
   const ady = Math.abs(dy);
-  let command: SwipeCommand | null = null;
-  if (adx >= ady * dominance) command = dx < 0 ? 'left' : 'right';
-  else if (ady >= adx * dominance) command = dy < 0 ? 'jump' : 'duck';
-  if (!command) return null;
+  const horizontal: SwipeCommand = dx < 0 ? 'left' : 'right';
+  const vertical: SwipeCommand = dy < 0 ? 'jump' : 'duck';
+  let command: SwipeCommand;
+  let diagonal: SwipeCommand | undefined;
+  if (adx >= ady * dominance) {
+    command = horizontal;
+  } else if (ady >= adx * dominance) {
+    command = vertical;
+  } else {
+    // Diagonal: both axes must independently clear the swipe threshold,
+    // otherwise a sloppy mostly-horizontal gesture would fire a stray jump/duck.
+    if (adx < minDistance || ady < minDistance) return null;
+    command = horizontal;
+    diagonal = vertical;
+  }
 
   const count: 1 | 2 = distance >= minDistance * longMultiplier ? 2 : 1;
-  return { command, count };
+  return diagonal ? { command, diagonal, count } : { command, count };
 }
 
 /** Classify one finished gesture from its start and end samples. */

@@ -278,6 +278,11 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
     ru: 'Подкат под высоким препятствием.',
     en: 'Duck under a high obstacle.',
   },
+  'swipe.diagonal': { ru: 'Диагональный свайп', en: 'Diagonal Swipe' },
+  'swipe.diagonalLong': {
+    ru: 'Парное действие: смена полосы + прыжок/подкат одновременно (например, вверх-влево).',
+    en: 'Paired action: lane change + jump/duck together (e.g. up-left).',
+  },
   'swipe.long': { ru: 'Длинный свайп', en: 'Long Swipe' },
   'swipe.longLong': {
     ru: 'Двойное действие — как два свайпа подряд в любом направлении.',

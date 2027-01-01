@@ -35,8 +35,10 @@ describe('swipeInput: thresholds', () => {
     expect(SWIPE_AXIS_DOMINANCE).toBeGreaterThan(1);
   });
 
-  it('rejects ambiguous diagonals, short taps and slow drags', () => {
-    expect(classifySwipe({ x: 100, y: 100, t: T0 }, { x: 150, y: 150, t: T0 + 120 }, { minDistance: 40 })).toBeNull();
+  it('rejects off-axis swipes where the weaker axis is too short and slow drags', () => {
+    expect(
+      classifySwipe({ x: 100, y: 100, t: T0 }, { x: 145, y: 136, t: T0 + 120 }, { minDistance: 40 }),
+    ).toBeNull();
     expect(classifySwipe({ x: 100, y: 100, t: T0 }, { x: 120, y: 100, t: T0 + 80 }, { minDistance: 40 })).toBeNull();
     expect(classifySwipe({ x: 100, y: 100, t: T0 }, { x: 30, y: 100, t: T0 + SWIPE_MAX_DURATION_MS + 1 }, { minDistance: 40 })).toBeNull();
   });
@@ -70,9 +72,9 @@ describe('swipeInput: long swipes', () => {
     ).toBeNull();
   });
 
-  it('rejects ambiguous diagonals and slow long swipes', () => {
+  it('rejects off-axis swipes where the weaker axis is too short and slow long swipes', () => {
     expect(
-      classifySwipeGesture({ x: 100, y: 100, t: T0 }, { x: 200, y: 200, t: T0 + 150 }, { minDistance: 30 }),
+      classifySwipeGesture({ x: 100, y: 100, t: T0 }, { x: 145, y: 136, t: T0 + 150 }, { minDistance: 40 }),
     ).toBeNull();
     expect(
       classifySwipeGesture(
@@ -81,6 +83,36 @@ describe('swipeInput: long swipes', () => {
         { minDistance: 30 },
       ),
     ).toBeNull();
+  });
+});
+
+describe('swipeInput: diagonal swipes', () => {
+  it('emits a paired horizontal + vertical command for each diagonal direction', () => {
+    const diagonal = (dx: number, dy: number) =>
+      classifySwipeGesture({ x: 200, y: 200, t: T0 }, { x: 200 + dx, y: 200 + dy, t: T0 + 150 }, { minDistance: 30 });
+    expect(diagonal(-30, -30)).toEqual({ command: 'left', diagonal: 'jump', count: 1 });
+    expect(diagonal(30, -30)).toEqual({ command: 'right', diagonal: 'jump', count: 1 });
+    expect(diagonal(-30, 30)).toEqual({ command: 'left', diagonal: 'duck', count: 1 });
+    expect(diagonal(30, 30)).toEqual({ command: 'right', diagonal: 'duck', count: 1 });
+  });
+
+  it('marks a long diagonal swipe as repeating the pair twice', () => {
+    const long = classifySwipeGesture(
+      { x: 200, y: 200, t: T0 },
+      { x: 140, y: 140, t: T0 + 180 },
+      { minDistance: 30 },
+    );
+    expect(long).toEqual({ command: 'left', diagonal: 'jump', count: 2 });
+  });
+
+  it('recognizer carries the diagonal pair through pointer up', () => {
+    const rec = new SwipeRecognizer();
+    rec.down({ pointerId: 1, x: 200, y: 300, t: T0, viewportMin: 390 });
+    expect(rec.up({ pointerId: 1, x: 224, y: 324, t: T0 + 140, viewportMin: 390 })).toEqual({
+      command: 'right',
+      diagonal: 'duck',
+      count: 1,
+    });
   });
 });
 

@@ -97,8 +97,12 @@ export function attachSwipeInput(options: SwipeBindingOptions): () => void {
       suppressNextClick = false;
       suppressTimer = null;
     }, SWIPE_CLICK_SUPPRESS_MS);
-    // A long swipe repeats the command (acts as two swipes in a row).
-    for (let i = 0; i < gesture.count; i++) options.onCommand(gesture.command);
+    // A long swipe repeats the gesture (two swipes in a row); a diagonal fires
+    // its horizontal + vertical pair each time.
+    for (let i = 0; i < gesture.count; i++) {
+      options.onCommand(gesture.command);
+      if (gesture.diagonal) options.onCommand(gesture.diagonal);
+    }
   };
 
   const onPointerCancel = (ev: PointerEvent): void => {
