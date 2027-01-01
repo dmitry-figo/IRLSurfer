@@ -601,7 +601,12 @@ const poseDebug =
   }
 
   function setMasterclass(enabled: boolean): void {
+    if (enabled === masterclassEnabled) return;
     masterclassEnabled = enabled;
+    // Demo scoring: HUD shows the auto-pilot's score/coins/levels for show,
+    // but nothing is persisted and everything rolls back on exit.
+    if (enabled) game.state.beginUnpersistedRun();
+    else game.state.endUnpersistedRun();
     updateMasterclassButton();
     if (enabled && masterclassFrame === null) {
       masterclassFrame = requestAnimationFrame(masterclassTick);

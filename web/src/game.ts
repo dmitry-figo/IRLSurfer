@@ -270,6 +270,17 @@ export class GameState {
   // Tracks the last pause state so releasing any pause re-reads the duck counter.
   private _wasPaused = false;
 
+  // Unpersisted demo run (Masterclass): progress is shown in the HUD for show
+  // but never written to storage, and is rolled back on exit.
+  private _unpersisted = false;
+  private _unpersistedSnapshot: {
+    score: number;
+    isNewHighScore: boolean;
+    celebrationLevel: number;
+    celebrationRemaining: number;
+    isPaused: boolean;
+  } | null = null;
+
   // Constants
   // Apex height = v0^2 / (2|g|): v0 = 2.4 * sqrt(1.1) gives +10% height over
   // the original 2.4 / 6.5 tuning while keeping gravity (and thus the feel).
@@ -323,6 +334,7 @@ export class GameState {
   }
 
   loadHighScore(): void {
+    this.highScore = 0;
     try {
       if (typeof localStorage !== 'undefined') {
         const saved = localStorage.getItem('irlsurfer_high_score');
@@ -335,10 +347,58 @@ export class GameState {
     }
   }
 
+  /** True while Masterclass demo scoring is active (nothing is persisted). */
+  get isUnpersisted(): boolean {
+    return this._unpersisted;
+  }
+
+  /**
+   * Enter the Masterclass demo mode: score, surfcoins, levels and the high
+   * score keep growing in the HUD for show, but nothing is written to storage.
+   */
+  beginUnpersistedRun(): void {
+    if (this._unpersisted) return;
+    this._unpersisted = true;
+    this._unpersistedSnapshot = {
+      score: this.score,
+      isNewHighScore: this.isNewHighScore,
+      celebrationLevel: this.celebrationLevel,
+      celebrationRemaining: this.celebrationRemaining,
+      isPaused: this.isPaused,
+    };
+  }
+
+  /**
+   * Leave Masterclass demo mode: roll the HUD back to the real saved picture
+   * (wallet, level, high score from storage; score and cutscene from the entry
+   * snapshot) so inflated progress neither lingers nor survives a reload.
+   */
+  endUnpersistedRun(): void {
+    const snapshot = this._unpersistedSnapshot;
+    if (!this._unpersisted || !snapshot) return;
+    this._unpersisted = false;
+    this._unpersistedSnapshot = null;
+    this.score = snapshot.score;
+    this.isNewHighScore = snapshot.isNewHighScore;
+    this.celebrationLevel = snapshot.celebrationLevel;
+    this.celebrationRemaining = snapshot.celebrationRemaining;
+    this.isPaused = snapshot.isPaused;
+    this.coins = loadWallet();
+    this.level = levelForCoins(this.coins);
+    this.loadHighScore();
+  }
+
+  /** Writes the wallet to storage unless this is an unpersisted demo run. */
+  persistWallet(): void {
+    if (this._unpersisted) return;
+    saveWallet(this.coins);
+  }
+
   saveHighScore(): void {
     if (this.score > this.highScore) {
       this.highScore = Math.floor(this.score);
       this.isNewHighScore = true;
+      if (this._unpersisted) return;
       try {
         if (typeof localStorage !== 'undefined') {
           localStorage.setItem('irlsurfer_high_score', this.highScore.toString());
@@ -842,8 +902,9 @@ export class GameState {
           coin.collected = true;
           coinCollected = true;
           this.coins += 1;
-          // A collected surfcoin goes straight into the persistent wallet.
-          saveWallet(this.coins);
+          // A collected surfcoin goes straight into the persistent wallet
+          // (except in Masterclass demo mode, where nothing is saved).
+          this.persistWallet();
           // Crossing a difficulty threshold triggers the congratulation insert:
           // pause the run, play the fanfare/fireworks, then auto-resume.
           const newLevel = levelForCoins(this.coins);
