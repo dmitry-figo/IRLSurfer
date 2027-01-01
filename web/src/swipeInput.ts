@@ -15,10 +15,19 @@
 
 export type SwipeCommand = 'left' | 'right' | 'jump' | 'duck';
 
+/** One recognized swipe: command plus how many times it repeats (1 or 2). */
+export interface SwipeGesture {
+  command: SwipeCommand;
+  /** 1 for a normal swipe, 2 for a long swipe (acts as two swipes in a row). */
+  count: 1 | 2;
+}
+
 /** Smallest distance (px) that counts as a swipe on compact screens. */
-export const SWIPE_MIN_DISTANCE_PX = 28;
+export const SWIPE_MIN_DISTANCE_PX = 19;
 /** Share of the smaller viewport side that counts as a swipe on big screens. */
-export const SWIPE_MIN_DISTANCE_RATIO = 0.06;
+export const SWIPE_MIN_DISTANCE_RATIO = 0.04;
+/** A swipe twice the normal threshold or longer counts as two swipes in a row. */
+export const SWIPE_LONG_DISTANCE_MULTIPLIER = 2;
 /** A swipe slower than this (ms) is a drag, not a gesture. */
 export const SWIPE_MAX_DURATION_MS = 600;
 /** Dominant axis must exceed the other axis by at least this factor. */
@@ -34,6 +43,7 @@ export interface SwipeClassifyOptions {
   minDistance?: number;
   maxDurationMs?: number;
   dominance?: number;
+  longMultiplier?: number;
 }
 
 /** Minimum travel distance for a swipe on a screen with this smaller side. */
@@ -42,15 +52,16 @@ export function swipeThreshold(viewportMinPx: number): number {
   return Math.max(SWIPE_MIN_DISTANCE_PX, viewport * SWIPE_MIN_DISTANCE_RATIO);
 }
 
-/** Classify one finished gesture from its start and end samples. */
-export function classifySwipe(
+/** Classify one finished gesture; null for taps, diagonals and slow drags. */
+export function classifySwipeGesture(
   start: SwipePoint,
   end: SwipePoint,
   options: SwipeClassifyOptions = {},
-): SwipeCommand | null {
+): SwipeGesture | null {
   const minDistance = options.minDistance ?? SWIPE_MIN_DISTANCE_PX;
   const maxDurationMs = options.maxDurationMs ?? SWIPE_MAX_DURATION_MS;
   const dominance = options.dominance ?? SWIPE_AXIS_DOMINANCE;
+  const longMultiplier = options.longMultiplier ?? SWIPE_LONG_DISTANCE_MULTIPLIER;
 
   if (
     !Number.isFinite(start.x) ||
@@ -72,9 +83,22 @@ export function classifySwipe(
 
   const adx = Math.abs(dx);
   const ady = Math.abs(dy);
-  if (adx >= ady * dominance) return dx < 0 ? 'left' : 'right';
-  if (ady >= adx * dominance) return dy < 0 ? 'jump' : 'duck';
-  return null;
+  let command: SwipeCommand | null = null;
+  if (adx >= ady * dominance) command = dx < 0 ? 'left' : 'right';
+  else if (ady >= adx * dominance) command = dy < 0 ? 'jump' : 'duck';
+  if (!command) return null;
+
+  const count: 1 | 2 = distance >= minDistance * longMultiplier ? 2 : 1;
+  return { command, count };
+}
+
+/** Classify one finished gesture from its start and end samples. */
+export function classifySwipe(
+  start: SwipePoint,
+  end: SwipePoint,
+  options: SwipeClassifyOptions = {},
+): SwipeCommand | null {
+  return classifySwipeGesture(start, end, options)?.command ?? null;
 }
 
 export interface SwipePointerSample extends SwipePoint {
@@ -109,8 +133,8 @@ export class SwipeRecognizer {
     };
   }
 
-  /** Pointer released: returns the swipe command or null for taps/cancels. */
-  up(sample: SwipePointerSample): SwipeCommand | null {
+  /** Pointer released: returns the swipe gesture or null for taps/cancels. */
+  up(sample: SwipePointerSample): SwipeGesture | null {
     if (this.active === null || sample.pointerId !== this.active.pointerId) {
       return null;
     }
@@ -119,7 +143,7 @@ export class SwipeRecognizer {
     this.active = null;
     this.multiTouch = false;
     if (wasMulti) return null;
-    return classifySwipe(start, { x: sample.x, y: sample.y, t: sample.t }, { minDistance });
+    return classifySwipeGesture(start, { x: sample.x, y: sample.y, t: sample.t }, { minDistance });
   }
 
   /** Pointer was cancelled by the browser (scroll, palm rejection, …). */

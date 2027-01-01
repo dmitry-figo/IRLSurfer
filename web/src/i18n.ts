@@ -278,6 +278,11 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
     ru: 'Подкат под высоким препятствием.',
     en: 'Duck under a high obstacle.',
   },
+  'swipe.long': { ru: 'Длинный свайп', en: 'Long Swipe' },
+  'swipe.longLong': {
+    ru: 'Двойное действие — как два свайпа подряд в любом направлении.',
+    en: 'Double action — acts as two swipes in a row in any direction.',
+  },
   'swipe.note': {
     ru: 'Свайпы работают по игровому полю; тапы по кнопкам HUD (магазин, пауза, скины) остаются обычными нажатиями.',
     en: 'Swipes work on the playfield; taps on HUD buttons (shop, pause, skins) stay normal taps.',

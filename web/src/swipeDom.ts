@@ -88,8 +88,8 @@ export function attachSwipeInput(options: SwipeBindingOptions): () => void {
       recognizer.cancel(ev.pointerId);
       return;
     }
-    const command = recognizer.up(sampleOf(ev));
-    if (!command) return;
+    const gesture = recognizer.up(sampleOf(ev));
+    if (!gesture) return;
     // A swipe must not also trigger the canvas click handler (HUD/restart).
     suppressNextClick = true;
     if (suppressTimer !== null) clearTimeout(suppressTimer);
@@ -97,7 +97,8 @@ export function attachSwipeInput(options: SwipeBindingOptions): () => void {
       suppressNextClick = false;
       suppressTimer = null;
     }, SWIPE_CLICK_SUPPRESS_MS);
-    options.onCommand(command);
+    // A long swipe repeats the command (acts as two swipes in a row).
+    for (let i = 0; i < gesture.count; i++) options.onCommand(gesture.command);
   };
 
   const onPointerCancel = (ev: PointerEvent): void => {
