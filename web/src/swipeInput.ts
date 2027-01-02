@@ -28,9 +28,9 @@ export interface SwipeGesture {
 }
 
 /** Smallest distance (px) that counts as a swipe on compact screens. */
-export const SWIPE_MIN_DISTANCE_PX = 19;
+export const SWIPE_MIN_DISTANCE_PX = 28;
 /** Share of the smaller viewport side that counts as a swipe on big screens. */
-export const SWIPE_MIN_DISTANCE_RATIO = 0.04;
+export const SWIPE_MIN_DISTANCE_RATIO = 0.06;
 /** A swipe twice the normal threshold or longer counts as two swipes in a row. */
 export const SWIPE_LONG_DISTANCE_MULTIPLIER = 2;
 /** A swipe slower than this (ms) is a drag, not a gesture. */

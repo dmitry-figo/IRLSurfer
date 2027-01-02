@@ -15,11 +15,11 @@ const T0 = 10_000;
 
 describe('swipeInput: thresholds', () => {
   it('uses a pixel floor on small screens and a viewport ratio on large ones', () => {
-    expect(SWIPE_MIN_DISTANCE_PX).toBe(19);
-    expect(SWIPE_MIN_DISTANCE_RATIO).toBeCloseTo(0.04, 5);
+    expect(SWIPE_MIN_DISTANCE_PX).toBe(28);
+    expect(SWIPE_MIN_DISTANCE_RATIO).toBeCloseTo(0.06, 5);
     expect(swipeThreshold(300)).toBe(SWIPE_MIN_DISTANCE_PX);
     expect(swipeThreshold(400)).toBe(SWIPE_MIN_DISTANCE_PX);
-    expect(swipeThreshold(800)).toBeCloseTo(32, 5);
+    expect(swipeThreshold(800)).toBeCloseTo(48, 5);
   });
 
   it('classifies the four gameplay directions by dominant axis', () => {
@@ -108,7 +108,7 @@ describe('swipeInput: diagonal swipes', () => {
   it('recognizer carries the diagonal pair through pointer up', () => {
     const rec = new SwipeRecognizer();
     rec.down({ pointerId: 1, x: 200, y: 300, t: T0, viewportMin: 390 });
-    expect(rec.up({ pointerId: 1, x: 224, y: 324, t: T0 + 140, viewportMin: 390 })).toEqual({
+    expect(rec.up({ pointerId: 1, x: 232, y: 332, t: T0 + 140, viewportMin: 390 })).toEqual({
       command: 'right',
       diagonal: 'duck',
       count: 1,
@@ -129,7 +129,7 @@ describe('swipeInput: SwipeRecognizer state machine', () => {
   it('returns a double command for a long swipe', () => {
     const rec = new SwipeRecognizer();
     rec.down({ pointerId: 1, x: 300, y: 300, t: T0, viewportMin: 390 });
-    // Threshold on a 390px viewport is 19px, long threshold is 38px.
+    // Threshold on a 390px viewport is 28px, long threshold is 56px.
     expect(rec.up({ pointerId: 1, x: 150, y: 304, t: T0 + 180, viewportMin: 390 })).toEqual({
       command: 'left',
       count: 2,
@@ -186,7 +186,7 @@ describe('swipeInput: SwipeRecognizer state machine', () => {
   it('captures the threshold from the viewport at pointer down', () => {
     const small = new SwipeRecognizer();
     small.down({ pointerId: 1, x: 200, y: 200, t: T0, viewportMin: 400 });
-    expect(small.up({ pointerId: 1, x: 180, y: 200, t: T0 + 100, viewportMin: 400 })).toEqual({
+    expect(small.up({ pointerId: 1, x: 170, y: 200, t: T0 + 100, viewportMin: 400 })).toEqual({
       command: 'left',
       count: 1,
     });
@@ -195,7 +195,7 @@ describe('swipeInput: SwipeRecognizer state machine', () => {
     big.down({ pointerId: 1, x: 200, y: 200, t: T0, viewportMin: 1200 });
     expect(big.up({ pointerId: 1, x: 160, y: 200, t: T0 + 100, viewportMin: 1200 })).toBeNull();
     big.down({ pointerId: 2, x: 200, y: 200, t: T0, viewportMin: 1200 });
-    expect(big.up({ pointerId: 2, x: 100, y: 200, t: T0 + 100, viewportMin: 1200 })).toEqual({
+    expect(big.up({ pointerId: 2, x: 40, y: 200, t: T0 + 100, viewportMin: 1200 })).toEqual({
       command: 'left',
       count: 2,
     });
