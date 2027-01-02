@@ -283,11 +283,6 @@ export const DICTIONARY: Record<string, TranslationEntry> = {
     ru: 'Парное действие: смена полосы + прыжок/подкат одновременно (например, вверх-влево).',
     en: 'Paired action: lane change + jump/duck together (e.g. up-left).',
   },
-  'swipe.long': { ru: 'Длинный свайп', en: 'Long Swipe' },
-  'swipe.longLong': {
-    ru: 'Двойное действие — как два свайпа подряд в любом направлении.',
-    en: 'Double action — acts as two swipes in a row in any direction.',
-  },
   'swipe.note': {
     ru: 'Свайпы работают по игровому полю; тапы по кнопкам HUD (магазин, пауза, скины) остаются обычными нажатиями.',
     en: 'Swipes work on the playfield; taps on HUD buttons (shop, pause, skins) stay normal taps.',

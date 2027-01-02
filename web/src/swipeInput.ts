@@ -9,7 +9,7 @@
  *   swipe down  → duck
  * A diagonal swipe (neither axis dominates, both clear the threshold) fires a
  * paired event: the horizontal command plus the perpendicular vertical one,
- * e.g. up-left → moveLeft + jump. A long swipe repeats its command(s) twice.
+ * e.g. up-left → moveLeft + jump. Each swipe always fires its command(s) once.
  *
  * Taps (short movement) return null so normal canvas clicks (HUD shop, pause,
  * skin menu, restart on the report) keep working. A second finger joining the
@@ -18,21 +18,17 @@
 
 export type SwipeCommand = 'left' | 'right' | 'jump' | 'duck';
 
-/** One recognized swipe: command(s) plus how many times they repeat (1 or 2). */
+/** One recognized swipe: its command, plus the perpendicular one if diagonal. */
 export interface SwipeGesture {
   command: SwipeCommand;
   /** Perpendicular command of a diagonal swipe (horizontal goes first). */
   diagonal?: SwipeCommand;
-  /** 1 for a normal swipe, 2 for a long swipe (acts as two swipes in a row). */
-  count: 1 | 2;
 }
 
 /** Smallest distance (px) that counts as a swipe on compact screens. */
-export const SWIPE_MIN_DISTANCE_PX = 28;
+export const SWIPE_MIN_DISTANCE_PX = 19;
 /** Share of the smaller viewport side that counts as a swipe on big screens. */
-export const SWIPE_MIN_DISTANCE_RATIO = 0.06;
-/** A swipe twice the normal threshold or longer counts as two swipes in a row. */
-export const SWIPE_LONG_DISTANCE_MULTIPLIER = 2;
+export const SWIPE_MIN_DISTANCE_RATIO = 0.04;
 /** A swipe slower than this (ms) is a drag, not a gesture. */
 export const SWIPE_MAX_DURATION_MS = 600;
 /** Dominant axis must exceed the other axis by at least this factor. */
@@ -48,7 +44,6 @@ export interface SwipeClassifyOptions {
   minDistance?: number;
   maxDurationMs?: number;
   dominance?: number;
-  longMultiplier?: number;
 }
 
 /** Minimum travel distance for a swipe on a screen with this smaller side. */
@@ -66,7 +61,6 @@ export function classifySwipeGesture(
   const minDistance = options.minDistance ?? SWIPE_MIN_DISTANCE_PX;
   const maxDurationMs = options.maxDurationMs ?? SWIPE_MAX_DURATION_MS;
   const dominance = options.dominance ?? SWIPE_AXIS_DOMINANCE;
-  const longMultiplier = options.longMultiplier ?? SWIPE_LONG_DISTANCE_MULTIPLIER;
 
   if (
     !Number.isFinite(start.x) ||
@@ -104,8 +98,7 @@ export function classifySwipeGesture(
     diagonal = vertical;
   }
 
-  const count: 1 | 2 = distance >= minDistance * longMultiplier ? 2 : 1;
-  return diagonal ? { command, diagonal, count } : { command, count };
+  return diagonal ? { command, diagonal } : { command };
 }
 
 /** Classify one finished gesture from its start and end samples. */

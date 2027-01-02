@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   SWIPE_AXIS_DOMINANCE,
-  SWIPE_LONG_DISTANCE_MULTIPLIER,
   SWIPE_MAX_DURATION_MS,
   SWIPE_MIN_DISTANCE_PX,
   SWIPE_MIN_DISTANCE_RATIO,
@@ -15,11 +14,11 @@ const T0 = 10_000;
 
 describe('swipeInput: thresholds', () => {
   it('uses a pixel floor on small screens and a viewport ratio on large ones', () => {
-    expect(SWIPE_MIN_DISTANCE_PX).toBe(28);
-    expect(SWIPE_MIN_DISTANCE_RATIO).toBeCloseTo(0.06, 5);
+    expect(SWIPE_MIN_DISTANCE_PX).toBe(19);
+    expect(SWIPE_MIN_DISTANCE_RATIO).toBeCloseTo(0.04, 5);
     expect(swipeThreshold(300)).toBe(SWIPE_MIN_DISTANCE_PX);
     expect(swipeThreshold(400)).toBe(SWIPE_MIN_DISTANCE_PX);
-    expect(swipeThreshold(800)).toBeCloseTo(48, 5);
+    expect(swipeThreshold(800)).toBeCloseTo(32, 5);
   });
 
   it('classifies the four gameplay directions by dominant axis', () => {
@@ -49,30 +48,29 @@ describe('swipeInput: thresholds', () => {
   });
 });
 
-describe('swipeInput: long swipes', () => {
-  it('treats a swipe of at least twice the threshold as two swipes in a row', () => {
-    expect(SWIPE_LONG_DISTANCE_MULTIPLIER).toBe(2);
+describe('swipeInput: single command per swipe', () => {
+  it('emits one command even for a long travel (no double swipes)', () => {
     const delta = (x: number, y: number) =>
       classifySwipeGesture({ x: 200, y: 200, t: T0 }, { x: 200 + x, y: 200 + y, t: T0 + 150 }, { minDistance: 30 });
-    expect(delta(60, 0)).toEqual({ command: 'right', count: 2 });
-    expect(delta(-60, 0)).toEqual({ command: 'left', count: 2 });
-    expect(delta(0, -60)).toEqual({ command: 'jump', count: 2 });
-    expect(delta(0, 60)).toEqual({ command: 'duck', count: 2 });
+    expect(delta(200, 0)).toEqual({ command: 'right' });
+    expect(delta(-200, 0)).toEqual({ command: 'left' });
+    expect(delta(0, -200)).toEqual({ command: 'jump' });
+    expect(delta(0, 200)).toEqual({ command: 'duck' });
   });
 
-  it('keeps a normal swipe as a single command just below the long threshold', () => {
+  it('accepts a swipe just past the threshold and rejects one just below', () => {
     const short = classifySwipeGesture(
       { x: 200, y: 200, t: T0 },
-      { x: 141, y: 200, t: T0 + 150 },
+      { x: 170, y: 200, t: T0 + 150 },
       { minDistance: 30 },
     );
-    expect(short).toEqual({ command: 'left', count: 1 });
+    expect(short).toEqual({ command: 'left' });
     expect(
       classifySwipeGesture({ x: 200, y: 200, t: T0 }, { x: 229, y: 200, t: T0 + 150 }, { minDistance: 30 }),
     ).toBeNull();
   });
 
-  it('rejects off-axis swipes where the weaker axis is too short and slow long swipes', () => {
+  it('rejects off-axis swipes where the weaker axis is too short and slow drags', () => {
     expect(
       classifySwipeGesture({ x: 100, y: 100, t: T0 }, { x: 145, y: 136, t: T0 + 150 }, { minDistance: 40 }),
     ).toBeNull();
@@ -90,19 +88,19 @@ describe('swipeInput: diagonal swipes', () => {
   it('emits a paired horizontal + vertical command for each diagonal direction', () => {
     const diagonal = (dx: number, dy: number) =>
       classifySwipeGesture({ x: 200, y: 200, t: T0 }, { x: 200 + dx, y: 200 + dy, t: T0 + 150 }, { minDistance: 30 });
-    expect(diagonal(-30, -30)).toEqual({ command: 'left', diagonal: 'jump', count: 1 });
-    expect(diagonal(30, -30)).toEqual({ command: 'right', diagonal: 'jump', count: 1 });
-    expect(diagonal(-30, 30)).toEqual({ command: 'left', diagonal: 'duck', count: 1 });
-    expect(diagonal(30, 30)).toEqual({ command: 'right', diagonal: 'duck', count: 1 });
+    expect(diagonal(-30, -30)).toEqual({ command: 'left', diagonal: 'jump' });
+    expect(diagonal(30, -30)).toEqual({ command: 'right', diagonal: 'jump' });
+    expect(diagonal(-30, 30)).toEqual({ command: 'left', diagonal: 'duck' });
+    expect(diagonal(30, 30)).toEqual({ command: 'right', diagonal: 'duck' });
   });
 
-  it('marks a long diagonal swipe as repeating the pair twice', () => {
-    const long = classifySwipeGesture(
+  it('keeps a wide diagonal swipe as one pair (no repeat)', () => {
+    const wide = classifySwipeGesture(
       { x: 200, y: 200, t: T0 },
-      { x: 140, y: 140, t: T0 + 180 },
+      { x: 80, y: 80, t: T0 + 180 },
       { minDistance: 30 },
     );
-    expect(long).toEqual({ command: 'left', diagonal: 'jump', count: 2 });
+    expect(wide).toEqual({ command: 'left', diagonal: 'jump' });
   });
 
   it('recognizer carries the diagonal pair through pointer up', () => {
@@ -111,7 +109,6 @@ describe('swipeInput: diagonal swipes', () => {
     expect(rec.up({ pointerId: 1, x: 232, y: 332, t: T0 + 140, viewportMin: 390 })).toEqual({
       command: 'right',
       diagonal: 'duck',
-      count: 1,
     });
   });
 });
@@ -122,17 +119,16 @@ describe('swipeInput: SwipeRecognizer state machine', () => {
     rec.down({ pointerId: 1, x: 200, y: 300, t: T0, viewportMin: 390 });
     expect(rec.isTracking()).toBe(true);
     const cmd = rec.up({ pointerId: 1, x: 172, y: 304, t: T0 + 120, viewportMin: 390 });
-    expect(cmd).toEqual({ command: 'left', count: 1 });
+    expect(cmd).toEqual({ command: 'left' });
     expect(rec.isTracking()).toBe(false);
   });
 
-  it('returns a double command for a long swipe', () => {
+  it('returns a single command for a long travel', () => {
     const rec = new SwipeRecognizer();
     rec.down({ pointerId: 1, x: 300, y: 300, t: T0, viewportMin: 390 });
-    // Threshold on a 390px viewport is 28px, long threshold is 56px.
+    // Threshold on a 390px viewport is 19px; a long travel is still one swipe.
     expect(rec.up({ pointerId: 1, x: 150, y: 304, t: T0 + 180, viewportMin: 390 })).toEqual({
       command: 'left',
-      count: 2,
     });
   });
 
@@ -151,7 +147,6 @@ describe('swipeInput: SwipeRecognizer state machine', () => {
     expect(rec.isTracking()).toBe(true);
     expect(rec.up({ pointerId: 1, x: 170, y: 300, t: T0 + 140, viewportMin: 390 })).toEqual({
       command: 'left',
-      count: 1,
     });
   });
 
@@ -179,7 +174,6 @@ describe('swipeInput: SwipeRecognizer state machine', () => {
     rec.down({ pointerId: 4, x: 200, y: 300, t: T0 + 500, viewportMin: 390 });
     expect(rec.up({ pointerId: 4, x: 205, y: 270, t: T0 + 620, viewportMin: 390 })).toEqual({
       command: 'jump',
-      count: 1,
     });
   });
 
@@ -188,7 +182,6 @@ describe('swipeInput: SwipeRecognizer state machine', () => {
     small.down({ pointerId: 1, x: 200, y: 200, t: T0, viewportMin: 400 });
     expect(small.up({ pointerId: 1, x: 170, y: 200, t: T0 + 100, viewportMin: 400 })).toEqual({
       command: 'left',
-      count: 1,
     });
 
     const big = new SwipeRecognizer();
@@ -197,7 +190,6 @@ describe('swipeInput: SwipeRecognizer state machine', () => {
     big.down({ pointerId: 2, x: 200, y: 200, t: T0, viewportMin: 1200 });
     expect(big.up({ pointerId: 2, x: 40, y: 200, t: T0 + 100, viewportMin: 1200 })).toEqual({
       command: 'left',
-      count: 2,
     });
   });
 });
